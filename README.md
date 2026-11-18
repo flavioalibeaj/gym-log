@@ -25,6 +25,24 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Supabase configuration
+
+1. Open your Supabase project and select **Connect**.
+2. Copy the Project URL and publishable key into a local `.env` file using `.env.example` as the template. Never use a secret or service-role key in the mobile app.
+3. Restart Expo after changing environment variables:
+
+   ```bash
+   npx expo start --clear
+   ```
+
+In development, app startup performs a safe Auth health check and logs a sanitized `[Supabase]` result. It does not require a signed-in user or any application tables. The check is disabled in production.
+
+Once a database schema exists, replace `src/types/database.types.ts` with generated types:
+
+```bash
+npx supabase gen types typescript --project-id YOUR_PROJECT_REF --schema public > src/types/database.types.ts
+```
+
 ## Get a fresh project
 
 When you're ready, run:

@@ -1,4 +1,4 @@
-import { useColorScheme } from 'nativewind';
+import { colorScheme } from 'nativewind';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,10 +14,15 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function HomeScreen() {
-  const { colorScheme, toggleColorScheme } = useColorScheme();
-  const isDark = colorScheme !== 'light';
+  const currentColorScheme = useColorScheme();
+  const isDark = currentColorScheme === 'dark';
+
+  const toggleColorScheme = () => {
+    colorScheme.set(isDark ? 'light' : 'dark');
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
