@@ -1,98 +1,89 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useColorScheme } from 'nativewind';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
 
 export default function HomeScreen() {
+  const { colorScheme, toggleColorScheme } = useColorScheme();
+  const isDark = colorScheme !== 'light';
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
+      <ScrollView
+        contentContainerClassName="mx-auto w-full max-w-xl gap-6 px-5 pb-32 pt-8"
+        keyboardShouldPersistTaps="handled">
+        <View className="gap-2">
+          <View className="flex-row items-center gap-2">
+            <Badge>
+              <Text>NativeWind</Text>
+            </Badge>
+            <Badge variant="secondary">
+              <Text>Reusables</Text>
+            </Badge>
+          </View>
+          <Text variant="h1" className="text-left">
+            UI component showcase
+          </Text>
+          <Text variant="lead">
+            Reusable, typed components styled with shared light and dark theme tokens.
+          </Text>
+        </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <Card>
+          <CardHeader>
+            <CardTitle>Log a workout</CardTitle>
+            <CardDescription>Try the generated input and button components.</CardDescription>
+          </CardHeader>
+          <CardContent className="gap-3">
+            <Input
+              accessibilityLabel="Exercise name"
+              placeholder="Exercise name"
+              returnKeyType="next"
+            />
+            <Input
+              accessibilityLabel="Weight in kilograms"
+              inputMode="decimal"
+              placeholder="Weight (kg)"
+              returnKeyType="done"
+            />
+          </CardContent>
+          <CardFooter className="gap-3">
+            <Button className="flex-1" onPress={() => {}}>
+              <Text>Save set</Text>
+            </Button>
+            <Button variant="outline" onPress={toggleColorScheme}>
+              <Text>{isDark ? 'Use light' : 'Use dark'}</Text>
+            </Button>
+          </CardFooter>
+        </Card>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <View className="gap-3 rounded-xl border border-border bg-muted/40 p-5">
+          <Text variant="h3">Theme preview</Text>
+          <Text variant="muted">
+            Dark mode is the default. Use the button above to switch themes for this session.
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            <Badge variant="outline">
+              <Text>{isDark ? 'Dark' : 'Light'}</Text>
+            </Badge>
+            <Badge variant="destructive">
+              <Text>Example badge</Text>
+            </Badge>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
