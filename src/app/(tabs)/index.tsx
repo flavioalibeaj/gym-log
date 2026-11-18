@@ -1,4 +1,5 @@
 import { colorScheme } from 'nativewind';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,14 +15,35 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { AuthServiceError } from '@/features/auth/services/auth.service';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function HomeScreen() {
+  const { signOut, user } = useAuth();
   const currentColorScheme = useColorScheme();
   const isDark = currentColorScheme === 'dark';
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const toggleColorScheme = () => {
     colorScheme.set(isDark ? 'light' : 'dark');
+  };
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+
+    setIsSigningOut(true);
+    setSignOutError(null);
+
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutError(
+        error instanceof AuthServiceError ? error.message : 'Unable to sign out. Try again.'
+      );
+      setIsSigningOut(false);
+    }
   };
 
   return (
@@ -86,6 +108,13 @@ export default function HomeScreen() {
             <Badge variant="destructive">
               <Text>Example badge</Text>
             </Badge>
+          </View>
+          <View className="mt-2 gap-3 border-t border-border pt-4">
+            <Text variant="muted">Signed in as {user?.email ?? 'authenticated user'}</Text>
+            {signOutError ? <Text className="text-sm text-destructive">{signOutError}</Text> : null}
+            <Button variant="outline" disabled={isSigningOut} onPress={handleSignOut}>
+              <Text>{isSigningOut ? 'Signing out…' : 'Sign out'}</Text>
+            </Button>
           </View>
         </View>
       </ScrollView>

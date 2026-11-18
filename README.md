@@ -43,6 +43,36 @@ Once a database schema exists, replace `src/types/database.types.ts` with genera
 npx supabase gen types typescript --project-id YOUR_PROJECT_REF --schema public > src/types/database.types.ts
 ```
 
+### Supabase Auth and deep links
+
+The app uses the `gymlog` custom scheme and these callback routes:
+
+- `gymlog:///verify-email` for email confirmation
+- `gymlog:///reset-password` for password recovery
+
+In **Supabase Dashboard → Authentication → URL Configuration**, add this Additional Redirect URL:
+
+```text
+gymlog://**
+```
+
+Keep email confirmation enabled under the email provider settings if users must verify their
+address before signing in. The app uses PKCE, so confirmation and recovery links must be opened on
+the same device and app installation that requested them.
+
+Custom-scheme behavior in Expo Go differs from development and production builds. Test email links
+with an Android or iOS development build:
+
+```bash
+npx eas-cli@latest build --profile development --platform android
+npx eas-cli@latest build --profile development --platform ios
+```
+
+After installing the build, start Metro with `npx expo start --dev-client`, request a confirmation
+or recovery email in the app, and open the received link on that device. Expired and reused links
+should show the invalid-link state. Client-side route guards are navigation UX only; protect future
+database tables with Supabase Row Level Security policies.
+
 ## Get a fresh project
 
 When you're ready, run:

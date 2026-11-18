@@ -1,12 +1,15 @@
 import { PortalHost } from '@rn-primitives/portal';
-import { ThemeProvider } from 'expo-router';
+import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { colorScheme } from 'nativewind';
 import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { Text } from '@/components/ui/text';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { AuthProvider } from '@/features/auth/providers/AuthProvider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { NAV_THEME } from '@/lib/theme';
 import { verifySupabaseConnection } from '@/services/supabase/verify-connection';
@@ -19,7 +22,33 @@ if (process.env.EXPO_OS !== 'web' || typeof window !== 'undefined') {
   colorScheme.set('dark');
 }
 
-export default function TabLayout() {
+function RootNavigator() {
+  const { isAuthenticated, isLoading, isPasswordRecovery } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background">
+        <ActivityIndicator />
+        <Text variant="muted">Restoring your session…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!isAuthenticated || isPasswordRecovery} redirectTo="/">
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected
+        guard={isAuthenticated && !isPasswordRecovery}
+        redirectTo={isPasswordRecovery ? '/reset-password' : '/login'}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
   const currentColorScheme = useColorScheme();
   const theme = currentColorScheme === 'light' ? 'light' : 'dark';
 
@@ -34,10 +63,12 @@ export default function TabLayout() {
 
   return (
     <ThemeProvider value={NAV_THEME[theme]}>
-      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-      <AnimatedSplashOverlay />
-      <AppTabs />
-      <PortalHost />
+      <AuthProvider>
+        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+        <AnimatedSplashOverlay />
+        <RootNavigator />
+        <PortalHost />
+      </AuthProvider>
     </ThemeProvider>
   );
 }
