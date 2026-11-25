@@ -3,8 +3,10 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { AuthServiceError } from '@/features/auth/api';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
 import {
   AuthErrorMessage,
@@ -12,25 +14,17 @@ import {
   PasswordInput,
 } from '@/features/auth/components/FormField';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import {
-  resetPasswordSchema,
-  type ResetPasswordValues,
-} from '@/features/auth/schemas/auth.schema';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useUpdatePassword } from '@/features/auth/queries';
+import { resetPasswordSchema, type ResetPasswordValues } from '@/features/auth/schemas';
 
 export default function ResetPasswordScreen() {
-  const {
-    session,
-    isHandlingAuthCallback,
-    isPasswordRecovery,
-    callbackError,
-    updatePassword,
-  } = useAuth();
+  const { session, isHandlingAuthCallback, isPasswordRecovery, callbackError } = useAuth();
+  const updatePassword = useUpdatePassword();
   const [visibleField, setVisibleField] = useState<'password' | 'confirm' | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordValues>({
     resolver: zodResolver(resetPasswordSchema),
@@ -38,14 +32,18 @@ export default function ResetPasswordScreen() {
   });
 
   const onSubmit = handleSubmit(async ({ password }) => {
-    setSubmitError(null);
-
     try {
-      await updatePassword(password);
+      await updatePassword.mutateAsync(password);
     } catch (error) {
-      setSubmitError(
-        error instanceof AuthServiceError ? error.message : 'Unable to update the password.'
-      );
+      if (error instanceof AuthServiceError && error.code === 'weak_password') {
+        setError('password', { message: error.message }, { shouldFocus: true });
+        return;
+      }
+
+      setError('root.server', {
+        message:
+          error instanceof AuthServiceError ? error.message : 'Unable to update the password.',
+      });
     }
   });
 
@@ -81,7 +79,7 @@ export default function ResetPasswordScreen() {
     <AuthScreen
       title="Choose a new password"
       description="Use a strong password you haven’t used for this account before.">
-      <AuthErrorMessage message={submitError} />
+      <AuthErrorMessage message={errors.root?.server?.message} />
 
       <Controller
         control={control}
@@ -134,9 +132,13 @@ export default function ResetPasswordScreen() {
         )}
       />
 
-      <Button disabled={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>{isSubmitting ? 'Updating password…' : 'Update password'}</Text>
-      </Button>
+      <LoadingButton
+        accessibilityLabel="Update password"
+        isLoading={isSubmitting || updatePassword.isPending}
+        loadingText="Updating password…"
+        onPress={() => void onSubmit()}>
+        <Text>Update password</Text>
+      </LoadingButton>
     </AuthScreen>
   );
 }

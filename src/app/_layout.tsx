@@ -1,4 +1,5 @@
 import { PortalHost } from '@rn-primitives/portal';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -11,8 +12,9 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AuthProvider } from '@/features/auth/providers/AuthProvider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { queryClient } from '@/lib/queryClient';
 import { NAV_THEME } from '@/lib/theme';
-import { verifySupabaseConnection } from '@/services/supabase/verify-connection';
+import { verifySupabaseConnection } from '@/lib/verify-supabase-connection';
 
 import '../global.css';
 
@@ -62,13 +64,15 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <ThemeProvider value={NAV_THEME[theme]}>
-      <AuthProvider>
-        <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-        <AnimatedSplashOverlay />
-        <RootNavigator />
-        <PortalHost />
-      </AuthProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider value={NAV_THEME[theme]}>
+        <AuthProvider>
+          <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+          <AnimatedSplashOverlay />
+          <RootNavigator />
+          <PortalHost />
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }

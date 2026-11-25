@@ -1,9 +1,9 @@
 import { colorScheme } from 'nativewind';
-import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/ui/badge';
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -16,35 +16,27 @@ import {
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useSignOut } from '@/features/auth/queries';
+import { AuthServiceError } from '@/features/auth/api';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function HomeScreen() {
-  const { signOut, user } = useAuth();
+  const { user } = useAuth();
+  const signOut = useSignOut();
   const currentColorScheme = useColorScheme();
   const isDark = currentColorScheme === 'dark';
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const toggleColorScheme = () => {
     colorScheme.set(isDark ? 'light' : 'dark');
   };
 
-  const handleSignOut = async () => {
-    if (isSigningOut) return;
-
-    setIsSigningOut(true);
-    setSignOutError(null);
-
-    try {
-      await signOut();
-    } catch (error) {
-      setSignOutError(
-        error instanceof AuthServiceError ? error.message : 'Unable to sign out. Try again.'
-      );
-      setIsSigningOut(false);
-    }
-  };
+  let signOutError: string | null = null;
+  if (signOut.isError) {
+    signOutError =
+      signOut.error instanceof AuthServiceError
+        ? signOut.error.message
+        : 'Unable to sign out. Try again.';
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
@@ -112,9 +104,14 @@ export default function HomeScreen() {
           <View className="mt-2 gap-3 border-t border-border pt-4">
             <Text variant="muted">Signed in as {user?.email ?? 'authenticated user'}</Text>
             {signOutError ? <Text className="text-sm text-destructive">{signOutError}</Text> : null}
-            <Button variant="outline" disabled={isSigningOut} onPress={handleSignOut}>
-              <Text>{isSigningOut ? 'Signing out…' : 'Sign out'}</Text>
-            </Button>
+            <LoadingButton
+              accessibilityLabel="Sign out"
+              variant="outline"
+              isLoading={signOut.isPending}
+              loadingText="Signing out…"
+              onPress={() => signOut.mutate()}>
+              <Text>Sign out</Text>
+            </LoadingButton>
           </View>
         </View>
       </ScrollView>

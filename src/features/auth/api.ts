@@ -1,4 +1,4 @@
-import type { AuthError, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, AuthError, Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 
 import { supabase } from '@/lib/supabase';
@@ -84,6 +84,27 @@ export type AuthCallbackResult = {
 };
 
 export const authService = {
+  async getSession() {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    return data.session;
+  },
+
+  onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void) {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(callback);
+    return subscription;
+  },
+
+  startAutoRefresh() {
+    void supabase.auth.startAutoRefresh();
+  },
+
+  stopAutoRefresh() {
+    void supabase.auth.stopAutoRefresh();
+  },
+
   async signIn(email: string, password: string) {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),

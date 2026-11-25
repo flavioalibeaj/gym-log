@@ -1,41 +1,38 @@
 import { Link, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { AuthServiceError } from '@/features/auth/api';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
 import { AuthErrorMessage } from '@/features/auth/components/FormField';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useResendVerification } from '@/features/auth/queries';
+import { emailSchema } from '@/features/auth/schemas';
 
 export default function VerifyEmailScreen() {
   const params = useLocalSearchParams<{ email?: string | string[] }>();
-  const email = Array.isArray(params.email) ? params.email[0] : params.email;
-  const { callbackError, clearCallbackError, resendVerification } = useAuth();
-  const [isResending, setIsResending] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const rawEmail = Array.isArray(params.email) ? params.email[0] : params.email;
+  // Deep-link params are untrusted input: validate with the same email schema as the forms.
+  const parsedEmail = emailSchema.safeParse(rawEmail);
+  const email = parsedEmail.success ? parsedEmail.data : undefined;
+  const { callbackError, clearCallbackError } = useAuth();
+  const resendVerification = useResendVerification();
 
-  const resend = async () => {
-    if (!email || isResending) return;
+  const resend = () => {
+    if (!email || resendVerification.isPending) return;
 
-    setIsResending(true);
-    setSubmitError(null);
     clearCallbackError();
-
-    try {
-      await resendVerification(email);
-      setMessage('A new verification email was sent. Check your inbox and spam folder.');
-    } catch (error) {
-      setSubmitError(
-        error instanceof AuthServiceError
-          ? error.message
-          : 'Unable to resend the verification email.'
-      );
-    } finally {
-      setIsResending(false);
-    }
+    resendVerification.mutate(email);
   };
+
+  let submitError: string | null = null;
+  if (resendVerification.isError) {
+    submitError =
+      resendVerification.error instanceof AuthServiceError
+        ? resendVerification.error.message
+        : 'Unable to resend the verification email.';
+  }
 
   return (
     <AuthScreen
@@ -54,14 +51,19 @@ export default function VerifyEmailScreen() {
           ? `We sent verification instructions to ${email}.`
           : 'Check the inbox for the email address used during registration.'}
       </Text>
-      {message ? (
+      {resendVerification.isSuccess ? (
         <Text className="text-sm text-foreground" accessibilityLiveRegion="polite">
-          {message}
+          A new verification email was sent. Check your inbox and spam folder.
         </Text>
       ) : null}
-      <Button disabled={!email || isResending} onPress={resend}>
-        <Text>{isResending ? 'Sending…' : 'Resend verification email'}</Text>
-      </Button>
+      <LoadingButton
+        accessibilityLabel="Resend verification email"
+        disabled={!email}
+        isLoading={resendVerification.isPending}
+        loadingText="Sending…"
+        onPress={resend}>
+        <Text>Resend verification email</Text>
+      </LoadingButton>
     </AuthScreen>
   );
 }

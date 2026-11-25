@@ -3,26 +3,27 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { AuthServiceError } from '@/features/auth/api';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
 import {
   AuthErrorMessage,
   FormField,
   PasswordInput,
 } from '@/features/auth/components/FormField';
-import { useAuth } from '@/features/auth/hooks/useAuth';
-import { loginSchema, type LoginValues } from '@/features/auth/schemas/auth.schema';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useSignIn } from '@/features/auth/queries';
+import { loginSchema, type LoginValues } from '@/features/auth/schemas';
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const signIn = useSignIn();
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -30,19 +31,18 @@ export default function LoginScreen() {
   });
 
   const onSubmit = handleSubmit(async (values) => {
-    setSubmitError(null);
-
     try {
-      await signIn(values.email, values.password);
+      await signIn.mutateAsync(values);
     } catch (error) {
       if (error instanceof AuthServiceError && error.code === 'email_not_confirmed') {
         router.push({ pathname: '/verify-email', params: { email: values.email.trim() } });
         return;
       }
 
-      setSubmitError(
-        error instanceof AuthServiceError ? error.message : 'Unable to sign in. Try again.'
-      );
+      setError('root.server', {
+        message:
+          error instanceof AuthServiceError ? error.message : 'Unable to sign in. Try again.',
+      });
     }
   });
 
@@ -57,7 +57,7 @@ export default function LoginScreen() {
           </Button>
         </Link>
       }>
-      <AuthErrorMessage message={submitError} />
+      <AuthErrorMessage message={errors.root?.server?.message} />
 
       <Controller
         control={control}
@@ -112,9 +112,13 @@ export default function LoginScreen() {
         </Button>
       </Link>
 
-      <Button disabled={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>{isSubmitting ? 'Signing in…' : 'Sign in'}</Text>
-      </Button>
+      <LoadingButton
+        accessibilityLabel="Sign in"
+        isLoading={isSubmitting || signIn.isPending}
+        loadingText="Signing in…"
+        onPress={() => void onSubmit()}>
+        <Text>Sign in</Text>
+      </LoadingButton>
     </AuthScreen>
   );
 }

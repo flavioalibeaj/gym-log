@@ -1,4 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
 import {
   createContext,
@@ -13,8 +14,7 @@ import { AppState, Platform } from 'react-native';
 import {
   authService,
   type AuthServiceError,
-} from '@/features/auth/services/auth.service';
-import { supabase } from '@/lib/supabase';
+} from '@/features/auth/api';
 
 const RECOVERY_PENDING_KEY = 'gym-log.auth.recovery-pending';
 
@@ -63,6 +63,7 @@ export type AuthContextValue = {
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isHandlingAuthCallback, setIsHandlingAuthCallback] = useState(false);
@@ -92,9 +93,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let isMounted = true;
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const subscription = authService.onAuthStateChange((event, nextSession) => {
       if (!isMounted) return;
 
       setSession(nextSession);
@@ -108,6 +107,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
         writeRecoveryPending(false);
+        // Covers explicit sign-out as well as expired/revoked sessions.
+        queryClient.clear();
       }
     });
 
@@ -122,11 +123,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (initialUrl && authService.isAuthCallbackUrl(initialUrl)) {
           await processAuthUrl(initialUrl);
         } else {
-          const { data, error } = await supabase.auth.getSession();
-          if (error) throw error;
+          const restoredSession = await authService.getSession();
           if (isMounted) {
-            setSession(data.session);
-            setIsPasswordRecovery(Boolean(data.session) && readRecoveryPending());
+            setSession(restoredSession);
+            setIsPasswordRecovery(Boolean(restoredSession) && readRecoveryPending());
           }
         }
       } catch (error) {
@@ -146,28 +146,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
       subscription.unsubscribe();
       linkingSubscription.remove();
     };
-  }, [processAuthUrl]);
+  }, [processAuthUrl, queryClient]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
     if (AppState.currentState === 'active') {
-      supabase.auth.startAutoRefresh();
+      authService.startAutoRefresh();
     } else {
-      supabase.auth.stopAutoRefresh();
+      authService.stopAutoRefresh();
     }
 
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        supabase.auth.startAutoRefresh();
+        authService.startAutoRefresh();
       } else {
-        supabase.auth.stopAutoRefresh();
+        authService.stopAutoRefresh();
       }
     });
 
     return () => {
       subscription.remove();
-      supabase.auth.stopAutoRefresh();
+      authService.stopAutoRefresh();
     };
   }, []);
 
@@ -195,6 +195,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       signOut: async () => {
         await authService.signOut();
+        queryClient.clear();
         setSession(null);
         setIsPasswordRecovery(false);
         writeRecoveryPending(false);
@@ -213,7 +214,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setCallbackError(null);
       },
     }),
-    [callbackError, isHandlingAuthCallback, isLoading, isPasswordRecovery, session]
+    [callbackError, isHandlingAuthCallback, isLoading, isPasswordRecovery, queryClient, session]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

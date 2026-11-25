@@ -3,50 +3,52 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { AuthServiceError } from '@/features/auth/api';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
 import {
   AuthErrorMessage,
   FormField,
   PasswordInput,
 } from '@/features/auth/components/FormField';
-import { useAuth } from '@/features/auth/hooks/useAuth';
-import {
-  registrationSchema,
-  type RegistrationValues,
-} from '@/features/auth/schemas/auth.schema';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useSignUp } from '@/features/auth/queries';
+import { registrationSchema, type RegistrationValues } from '@/features/auth/schemas';
 
 export default function RegisterScreen() {
-  const { signUp } = useAuth();
+  const signUp = useSignUp();
   const [visibleField, setVisibleField] = useState<'password' | 'confirm' | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RegistrationValues>({
     resolver: zodResolver(registrationSchema),
     defaultValues: { email: '', password: '', confirmPassword: '' },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
-    setSubmitError(null);
-
+  const onSubmit = handleSubmit(async ({ email, password }) => {
     try {
-      const result = await signUp(values.email, values.password);
+      const result = await signUp.mutateAsync({ email, password });
 
       if (result.requiresEmailConfirmation) {
         router.replace({ pathname: '/verify-email', params: { email: result.email } });
       }
     } catch (error) {
-      setSubmitError(
-        error instanceof AuthServiceError
-          ? error.message
-          : 'Unable to create the account. Try again.'
-      );
+      if (error instanceof AuthServiceError && error.code === 'weak_password') {
+        setError('password', { message: error.message }, { shouldFocus: true });
+        return;
+      }
+
+      setError('root.server', {
+        message:
+          error instanceof AuthServiceError
+            ? error.message
+            : 'Unable to create the account. Try again.',
+      });
     }
   });
 
@@ -61,7 +63,7 @@ export default function RegisterScreen() {
           </Button>
         </Link>
       }>
-      <AuthErrorMessage message={submitError} />
+      <AuthErrorMessage message={errors.root?.server?.message} />
 
       <Controller
         control={control}
@@ -139,9 +141,13 @@ export default function RegisterScreen() {
 
       <Text variant="muted">Use 8–72 characters with at least one letter and one number.</Text>
 
-      <Button disabled={isSubmitting} onPress={() => void onSubmit()}>
-        <Text>{isSubmitting ? 'Creating account…' : 'Create account'}</Text>
-      </Button>
+      <LoadingButton
+        accessibilityLabel="Create account"
+        isLoading={isSubmitting || signUp.isPending}
+        loadingText="Creating account…"
+        onPress={() => void onSubmit()}>
+        <Text>Create account</Text>
+      </LoadingButton>
     </AuthScreen>
   );
 }

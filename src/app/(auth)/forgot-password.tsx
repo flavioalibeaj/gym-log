@@ -1,27 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
-import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
+import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { AuthServiceError } from '@/features/auth/api';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
 import { AuthErrorMessage, FormField } from '@/features/auth/components/FormField';
-import { useAuth } from '@/features/auth/hooks/useAuth';
-import {
-  forgotPasswordSchema,
-  type ForgotPasswordValues,
-} from '@/features/auth/schemas/auth.schema';
-import { AuthServiceError } from '@/features/auth/services/auth.service';
+import { useRequestPasswordReset } from '@/features/auth/queries';
+import { forgotPasswordSchema, type ForgotPasswordValues } from '@/features/auth/schemas';
 
 export default function ForgotPasswordScreen() {
-  const { requestPasswordReset } = useAuth();
-  const [isSent, setIsSent] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const requestPasswordReset = useRequestPasswordReset();
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -29,15 +25,13 @@ export default function ForgotPasswordScreen() {
   });
 
   const onSubmit = handleSubmit(async ({ email }) => {
-    setSubmitError(null);
-
     try {
-      await requestPasswordReset(email);
-      setIsSent(true);
+      await requestPasswordReset.mutateAsync(email);
     } catch (error) {
-      setSubmitError(
-        error instanceof AuthServiceError ? error.message : 'Unable to send the reset email.'
-      );
+      setError('root.server', {
+        message:
+          error instanceof AuthServiceError ? error.message : 'Unable to send the reset email.',
+      });
     }
   });
 
@@ -52,14 +46,14 @@ export default function ForgotPasswordScreen() {
           </Button>
         </Link>
       }>
-      {isSent ? (
+      {requestPasswordReset.isSuccess ? (
         <Text className="leading-6">
           If an account exists for that email, a password reset link is on its way. Check your
           inbox and spam folder.
         </Text>
       ) : (
         <>
-          <AuthErrorMessage message={submitError} />
+          <AuthErrorMessage message={errors.root?.server?.message} />
           <Controller
             control={control}
             name="email"
@@ -83,9 +77,13 @@ export default function ForgotPasswordScreen() {
               </FormField>
             )}
           />
-          <Button disabled={isSubmitting} onPress={() => void onSubmit()}>
-            <Text>{isSubmitting ? 'Sending…' : 'Send reset link'}</Text>
-          </Button>
+          <LoadingButton
+            accessibilityLabel="Send reset link"
+            isLoading={isSubmitting || requestPasswordReset.isPending}
+            loadingText="Sending…"
+            onPress={() => void onSubmit()}>
+            <Text>Send reset link</Text>
+          </LoadingButton>
         </>
       )}
     </AuthScreen>
