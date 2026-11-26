@@ -13,7 +13,7 @@ A personal gym logging app that replaces notes. It must make it fast to:
 
 The most important screen is the **active workout** screen. Every design decision should make logging at the gym fast and reliable, even with bad signal.
 
-The app is built so it can be published to the App Store and Google Play later (account deletion, privacy policy), even if it's only used privately at first.
+The app is for personal use and is shared privately with a few friends on **Android** (installable APK, not published to any store). Each person has their own account. See section 8 for distribution.
 
 ## 2. Core rules
 
@@ -38,6 +38,20 @@ The app is built so it can be published to the App Store and Google Play later (
   - This replaces the current link/deep-link flow in `src/features/auth/api.ts`.
 - Resend buttons have a cooldown (e.g. 60s). Show friendly messages for expired or wrong codes and for rate limits.
 
+**Email sending (custom SMTP):**
+- Supabase's built-in email service only delivers to the project's own team members and has very low limits, so friends would never receive their codes. The project must use **custom SMTP**.
+- **Current choice: a dedicated Gmail account with an App Password.** It's free, needs no domain, can send to any address, and allows about 500 emails a day, which is plenty for a few users.
+  1. Create a Gmail account just for the app, e.g. `gymlog.app@gmail.com`.
+  2. Turn on 2-Step Verification, then create an **App Password** (Google Account → Security → App passwords).
+  3. Supabase Dashboard → Authentication → Emails → SMTP settings:
+     - host `smtp.gmail.com`, port `587`
+     - username: the Gmail address; password: the App Password
+     - sender name: "Gym Log"
+  4. Supabase Dashboard → Authentication → Rate limits: set the email limit to something reasonable, e.g. 30 per hour.
+  5. Edit the "Confirm signup" and "Reset password" email templates to show `{{ .Token }}` (the 6-digit code) instead of a link.
+- **If the app grows:** buy a domain and switch to a transactional email provider (e.g. Resend or Postmark) with that domain verified, for better deliverability. Only the SMTP settings change, not the code.
+- The SMTP password is entered only in the Supabase dashboard. It never goes in the app or the repository.
+
 ### 3.2 Settings
 
 | Group | Setting | Default |
@@ -51,15 +65,13 @@ The app is built so it can be published to the App Store and Google Play later (
 | Workout | Rest timer alert: sound / vibration / both | both |
 | Appearance | Theme: light / dark / system | system |
 | Account | Change password, change email, log out, delete account | |
-| About | App version, privacy policy link, account deletion info link | |
+| About | App version | |
 
 Settings are stored per user in the `profiles` table, so they follow the account.
 
-### 3.3 Account deletion (iOS + Android)
+### 3.3 Account deletion
 
-**Store requirements this must meet:**
-- **Apple (App Store Review Guideline 5.1.1(v)):** users must be able to *start* account deletion from inside the app, and it must delete the account and its data, not just deactivate it. It must be easy to find (Settings → Account).
-- **Google Play (User Data policy):** the same in-app deletion, **plus** a public web page where users can request deletion without the app installed. Its URL goes in the Play Console Data safety form. The page must say what data is deleted and what, if anything, is kept and for how long.
+Friends have their own accounts, so each user can delete their account and all their data from inside the app. This also matches what both app stores require, if the app is ever published.
 
 **In-app flow:**
 1. Settings → Account → Delete account.
@@ -70,13 +82,10 @@ Settings are stored per user in the `profiles` table, so they follow the account
    - All user tables reference `auth.users` with `on delete cascade`, so the data goes with it.
 5. The app clears the React Query cache and the local SQLite data, signs out and returns to the login screen.
 
-**Web deletion page:**
-- A simple static page (e.g. GitHub Pages or a Supabase-hosted page) explaining how to delete in the app, plus a way to request deletion without it, such as a contact email or a small form.
-- Requests made this way are handled manually or with the same Edge Function logic.
-
-**Privacy policy:**
-- Must state what's stored (email, workout data), why, and how deletion works.
-- Required by both stores. Link it in Settings → About.
+**Only needed if the app is published to a store later** (see section 7):
+- **Apple (App Store Review Guideline 5.1.1(v)):** in-app deletion, which the flow above already covers.
+- **Google Play (User Data policy):** a public web page where users can request deletion without the app installed.
+- **Both stores:** a privacy policy.
 
 ### 3.4 Muscle groups & exercises
 
@@ -113,7 +122,65 @@ Settings are stored per user in the `profiles` table, so they follow the account
   - rest time
   - an optional **set progression**, e.g. weeks 1–3: 3 sets, weeks 4–6: 4 sets, weeks 7+: 5 sets
 - **Custom splits:** the user can build their own template (days, exercises, sets, reps, rest). Only that user can see it.
-- The premade exercise choices are drafted in the seed migration and must be reviewed by the owner before release.
+- The exercise lists below have been reviewed by the owner. The seed migration must match them.
+
+#### Premade split contents
+
+**Guidelines for the defaults:**
+- Use only basic equipment found in most gyms: barbell, dumbbells, bench, pull-up/dip station, cable stack, and common machines (leg press, leg curl, leg extension, lat pulldown, calf raise). Users with different equipment use **swap**.
+- **No conventional deadlift** in any premade split. Erectors and hamstrings are trained with Romanian deadlift, stiff-leg deadlift and back extensions. Conventional deadlift still exists in the library as a swap option.
+- **Rest:** 150s for the first, heavy compound lift of each day; 90s for other compounds; 75s for isolation exercises.
+- **Set progression:** every isolation exercise gets +1 set from week 4. Compounds stay the same.
+- Notation: sets × rep range.
+
+**Push / Pull / Legs** (6 days, default Mon–Sat)
+
+| Push A | Pull A | Legs A |
+|---|---|---|
+| Barbell Bench Press 4×5–8 | Barbell Row 4×6–10 | Back Squat 4×5–8 |
+| Overhead Press 3×6–10 | Lat Pulldown 3×8–12 | Romanian Deadlift 3×8–10 |
+| Incline Dumbbell Press 3×8–12 | Seated Cable Row 3×10–12 | Leg Press 3×10–12 |
+| Cable Lateral Raise 3×12–15 | Face Pull 3×12–15 | Lying Leg Curl 3×10–12 |
+| Triceps Pushdown 3×10–15 | Barbell Curl 3×8–12 | Standing Calf Raise 4×10–15 |
+| Overhead Cable Triceps Extension 3×10–15 | Hammer Curl 3×10–12 | Hanging Leg Raise 3×10–15 |
+
+| Push B | Pull B | Legs B |
+|---|---|---|
+| Incline Barbell Bench Press 4×6–10 | Pull-up 4×6–10 | Bulgarian Split Squat 3×8–12 |
+| Seated Dumbbell Shoulder Press 3×8–12 | One-Arm Dumbbell Row 3×8–12 | Stiff-Leg Deadlift 3×6–10 |
+| Cable Chest Fly 3×12–15 | Straight-Arm Pulldown 3×12–15 | Hip Thrust 3×8–12 |
+| Dumbbell Lateral Raise 4×12–20 | Rear Delt Fly 3×12–15 | 45° Back Extension 3×10–15 |
+| Dips 3×8–12 | Incline Dumbbell Curl 3×10–12 | Leg Extension 3×12–15 |
+| Skull Crusher 3×10–12 | Cable Curl 3×12–15 | Seated Leg Curl 3×10–12 |
+| | | Seated Calf Raise 4×12–15 |
+
+**Upper / Lower** (4 days, default Mon, Tue, Thu, Fri)
+
+| Upper A | Lower A | Upper B | Lower B |
+|---|---|---|---|
+| Barbell Bench Press 4×5–8 | Back Squat 4×5–8 | Incline Dumbbell Press 4×8–12 | Bulgarian Split Squat 3×8–12 |
+| Barbell Row 4×6–10 | Romanian Deadlift 3×8–10 | Pull-up 4×6–10 | Stiff-Leg Deadlift 3×6–10 |
+| Overhead Press 3×6–10 | Leg Press 3×10–12 | Seated Dumbbell Shoulder Press 3×8–12 | Hip Thrust 3×8–12 |
+| Lat Pulldown 3×8–12 | Lying Leg Curl 3×10–12 | Seated Cable Row 3×10–12 | 45° Back Extension 3×10–15 |
+| Dumbbell Lateral Raise 3×12–15 | Standing Calf Raise 4×10–15 | Cable Chest Fly 3×12–15 | Leg Extension 3×12–15 |
+| Barbell Curl 2×10–12 | Cable Crunch 3×10–15 | Hammer Curl 3×10–12 | Seated Leg Curl 3×10–12 |
+| Triceps Pushdown 2×10–15 | | Overhead Cable Triceps Extension 3×10–12 | Seated Calf Raise 4×12–15 |
+
+**Full Body** (3 days, default Mon, Wed, Fri)
+
+| Day A | Day B | Day C |
+|---|---|---|
+| Back Squat 3×5–8 | Stiff-Leg Deadlift 3×6–10 | Bulgarian Split Squat 3×8–12 |
+| Barbell Bench Press 3×5–8 | Overhead Press 3×6–10 | Incline Dumbbell Press 3×8–12 |
+| Barbell Row 3×6–10 | Lat Pulldown 3×8–12 | Seated Cable Row 3×10–12 |
+| Lying Leg Curl 2×10–12 | Leg Press 3×10–12 | Romanian Deadlift 3×8–10 |
+| Dumbbell Lateral Raise 2×12–15 | Barbell Curl 2×10–12 | Face Pull 2×12–15 |
+| Triceps Pushdown 2×10–15 | Standing Calf Raise 3×10–15 | Cable Crunch 2×10–15 |
+
+**Exercise library:** besides every exercise above, each muscle group gets enough alternatives (about 6–10) for useful swaps, including machine, dumbbell and bodyweight versions. Examples:
+- **Hamstrings/erectors:** Conventional Deadlift, Good Morning, Nordic Curl, Glute-Ham Raise, Single-Leg RDL
+- **Quads:** Hack Squat, Front Squat, Goblet Squat, Walking Lunge
+- **Back:** Chest-Supported Row, T-Bar Row, Machine Row, Chin-up
 
 ### 3.6 Programs (my copy of a split)
 
@@ -166,6 +233,15 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - Enter weight (in the user's units) and reps, or the fields for the exercise's tracking type.
   - Optional RIR and set type, if enabled in Settings.
   - Optional set note.
+  - **Rep markers:** two small toggle buttons next to the reps field, always visible:
+    - **F (failed):** "I attempted this rep number and failed it." Entering 10 + F means 9 reps were completed and the 10th failed. Shown as **10f**.
+    - **? (unsure):** "I don't remember exactly how many reps I did." The number is a best guess. Shown as **8?**.
+    - Both can be on at once, shown as **10f?**.
+    - Typing `10f`, `8?` or `10f?` directly in the reps field also works: the letters are stripped and the toggles set.
+  - **How markers affect numbers:**
+    - Failed sets count as `reps − 1` completed reps for volume, estimated 1RM and charts.
+    - Unsure sets are included in charts but drawn as hollow points, and are labeled "unsure" in history.
+    - Markers are shown everywhere sets appear: "Last time", workout history and exercise history. When the fields are pre-filled from last time, the markers are **not** copied over.
   - Tap ✓ to complete the set.
   - Add or remove set rows.
 - **Rest timer:**
@@ -280,7 +356,9 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 
 **`workout_sets`**
 - `id`, `workout_exercise_id`, `set_number`
-- `weight_kg` (numeric, null), `reps`, `duration_seconds`, `distance_m`, `rir` (null), `set_type` ('warmup' | 'working' | 'drop' | 'failure', null), `note` (null)
+- `weight_kg` (numeric, null), `reps` (the number as entered, e.g. 10 for "10f"), `duration_seconds`, `distance_m`, `rir` (null), `set_type` ('warmup' | 'working' | 'drop', null), `note` (null)
+- `failed_last_rep` (boolean, default false): the "f" marker. Completed reps = `reps − 1`. Check constraint: only allowed when `reps >= 1`.
+- `reps_uncertain` (boolean, default false): the "?" marker
 - `completed_at`
 
 ### Database functions (RPC, run in a transaction)
@@ -303,15 +381,15 @@ Build one phase at a time. At the end of each phase, typecheck, lint and test mu
 | # | Phase | Done when |
 |---|---|---|
 | 0 | **Supabase foundation:** Supabase CLI setup, schema migrations, RLS, profile trigger, generated types | Tables exist with RLS, and `src/types/database.types.ts` is generated |
-| 1 | **Auth with codes:** register + verify code, login, unverified handling, forgot/reset password with code, log out | Full auth works on a phone with real emails |
-| 2 | **Premade content:** muscle groups, exercises, PPL / Upper-Lower / Full Body templates | Owner has reviewed the exercise choices |
+| 1 | **Auth with codes:** Gmail SMTP setup (owner does this in the dashboard), register + verify code, login, unverified handling, forgot/reset password with code, log out | Full auth works on a phone with real emails, including an address outside the Supabase team |
+| 2 | **Premade content:** muscle groups, exercise library, PPL / Upper-Lower / Full Body templates | Seed data matches the lists in section 3.5 |
 | 3 | **Exercise library:** browse, search, recent, custom exercises, exercise notes | Can find any exercise in a few taps and save a note |
 | 4 | **Programs:** choose split, schedule mode, weeks, start; customize; notes; revert; duplicate and saved copies; extend; activate | All program actions work, and history is untouched by edits |
 | 5 | **Dashboard:** today's workout, week X of Y, last session, start/resume, missed-day handling, end-of-program prompt | Correct for both schedule modes |
-| 6 | **Active workout:** SQLite storage, logging, last time, swap (today/permanent), skip, set notes, rest timer + notifications, workout timer, resume, end/discard, sync | A full workout can be logged in airplane mode, app killed mid-workout, resumed, then synced |
-| 7 | **History:** programs, workouts, workout detail, exercise history + chart | Charts show real logged data |
-| 8 | **Settings + account deletion:** all settings, `delete-account` Edge Function, web deletion page, privacy policy | Account deletion removes all data, tested end to end |
-| 9 | **Polish & release prep:** empty and error states, accessibility, icons/splash, EAS build profiles, store listings | Builds install on iOS and Android test devices |
+| 6 | **Active workout:** SQLite storage, logging, rep markers (f / ?), last time, swap (today/permanent), skip, set notes, rest timer + notifications, workout timer, resume, end/discard, sync | A full workout can be logged in airplane mode, app killed mid-workout, resumed, then synced |
+| 7 | **History:** programs, workouts, workout detail, exercise history + chart (with rep markers) | Charts show real logged data; failed sets count reps − 1 |
+| 8 | **Settings + account deletion:** all settings, `delete-account` Edge Function | Account deletion removes all data, tested end to end |
+| 9 | **Polish & sharing:** empty and error states, accessibility, icon/splash, EAS `preview` profile building an APK, EAS Update channel | A friend installs the APK from a link, creates an account and logs a workout |
 
 ## 7. Later (not in v1)
 
@@ -323,3 +401,20 @@ Build one phase at a time. At the end of each phase, typecheck, lint and test mu
 - Plate calculator
 - CSV export
 - Body weight tracking
+- **Publishing to the stores**, if ever wanted:
+  - privacy policy
+  - Google Play's public account deletion web page
+  - store listings
+  - iOS distribution through TestFlight (needs the $99/year Apple Developer Program)
+- A custom domain + transactional email provider, if the Gmail SMTP limits are ever reached
+
+## 8. Distribution (Android, private)
+
+- **Build:** an EAS build profile `preview` with `android.buildType: "apk"` and `distribution: "internal"`. Run `npx eas-cli@latest build --profile preview --platform android`. EAS returns a download link and QR code.
+- **Install:** send the link to friends. On first install, Android asks them to allow installs from that source (browser or file manager).
+- **Updates:**
+  - JavaScript/UI changes are shipped with **EAS Update** (`npx eas-cli@latest update --channel preview`). Installed apps download them on the next launch, with no reinstall.
+  - Changes that add native libraries need a new APK. Friends install it over the old one, and their data is kept because it lives in Supabase and the app's storage.
+- **Signing:** EAS manages the Android keystore. Always build with the same EAS project so new APKs install over old ones.
+- **Accounts:** every friend registers with their own email. Data is separated by RLS.
+- **Supabase free plan:** projects are paused after about a week with no activity. If that happens, restore the project from the Supabase dashboard.
