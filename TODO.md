@@ -54,9 +54,15 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 
 **5. Switch the email templates to show the 6-digit code**
 - Supabase Dashboard → **Authentication** → **Emails** → **Templates**.
-- In **Confirm signup** and **Reset password**, replace the link (`{{ .ConfirmationURL }}`) with the code: `{{ .Token }}`.
-  - Example body: `Your Gym Log code is: {{ .Token }}. It expires in 1 hour.`
-- In **Authentication** → **Sign In / Providers** → **Email**, check that **Confirm email** is ON. The **Email OTP length** should be **6**.
+- In **Confirm signup** and **Reset password**, replace the link (`{{ .ConfirmationURL }}`) with the code: `{{ .Token }}`. The app (since phase 1) only accepts codes; links in these emails no longer work.
+  - You can copy the bodies from `supabase/templates/confirmation.html` and `supabase/templates/recovery.html` (the local versions).
+  - Suggested subjects: `Your Gym Log code` and `Your Gym Log password reset code`.
+- In **Authentication** → **Sign In / Providers** → **Email**, check:
+  - **Confirm email** is ON (otherwise sign-up logs in straight away and no code is sent).
+  - **Email OTP length** is **6**. The app only accepts 6 digits.
+  - **Email OTP expiration** is **3600** seconds (1 hour), which the email text promises.
+  - **Minimum interval per user** (between emails) is **60** seconds, matching the app's resend cooldown.
+- Optional cleanup: **Authentication** → **URL Configuration** → redirect URLs for the old email links (e.g. `gymlog://...`) are no longer needed.
 
 **6. Test it**
 - Register in the app with an email address that is **not** on the Supabase team, e.g. a second personal address or a friend's.
@@ -76,6 +82,7 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 - [ ] Custom SMTP enabled and saved in Supabase
 - [ ] Email rate limit raised
 - [ ] "Confirm signup" and "Reset password" templates use `{{ .Token }}`
+- [ ] Confirm email ON, OTP length 6, OTP expiry 3600s, minimum interval 60s
 - [ ] Registration code received on a non-team email address and verified
 - [ ] Forgot-password code received and password changed
 
