@@ -46,7 +46,8 @@ type NoteTarget = { exercise: LocalExercise; setId: string };
 
 function WorkoutContent({ workout }: { workout: LocalWorkout }) {
   const profile = useProfile();
-  const now = useNow(1000);
+  // Once a minute is enough for the 4-hour check; the timers tick on their own.
+  const now = useNow(60_000);
   const notes = useExerciseNotes();
   const { lastTime } = useLastTime(workout.programId);
   const { syncNow } = useWorkoutSync();
@@ -131,13 +132,7 @@ function WorkoutContent({ workout }: { workout: LocalWorkout }) {
           <Text className="font-semibold" numberOfLines={1}>
             {workout.dayName}
           </Text>
-          <Text
-            variant="muted"
-            accessibilityRole="timer"
-            accessibilityLabel={`Workout time ${formatElapsed(elapsed)}`}>
-            {workout.programWeek ? `Week ${workout.programWeek} · ` : ''}
-            {formatElapsed(elapsed)}
-          </Text>
+          <ElapsedTime startedAt={workout.startedAt} week={workout.programWeek} />
         </View>
         <Button
           size="sm"
@@ -151,7 +146,6 @@ function WorkoutContent({ workout }: { workout: LocalWorkout }) {
       {workout.rest ? (
         <RestTimerBar
           rest={workout.rest}
-          now={now}
           onAdjust={(delta) => actions.adjustRest(delta)}
           onSkip={() => actions.skipRest()}
         />
@@ -232,6 +226,20 @@ function WorkoutContent({ workout }: { workout: LocalWorkout }) {
         />
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/** The workout timer, from the stored start time (SPEC 3.8). */
+function ElapsedTime({ startedAt, week }: { startedAt: string; week: number | null }) {
+  const elapsed = useNow(1000) - Date.parse(startedAt);
+  return (
+    <Text
+      variant="muted"
+      accessibilityRole="timer"
+      accessibilityLabel={`Workout time ${formatElapsed(elapsed)}`}>
+      {week ? `Week ${week} · ` : ''}
+      {formatElapsed(elapsed)}
+    </Text>
   );
 }
 

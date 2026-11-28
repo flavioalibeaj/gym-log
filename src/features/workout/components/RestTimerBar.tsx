@@ -3,17 +3,18 @@ import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { formatCountdown } from '@/features/workout/format';
+import { useNow } from '@/features/workout/hooks/useNow';
 import type { RestTimer } from '@/features/workout/schemas';
 
 type RestTimerBarProps = {
   rest: RestTimer;
-  now: number;
   onAdjust: (deltaSeconds: number) => void;
   onSkip: () => void;
 };
 
 /** Counts down to the stored end time (SPEC 3.8), with −15s / +15s / Skip. */
-export function RestTimerBar({ rest, now, onAdjust, onSkip }: RestTimerBarProps) {
+export function RestTimerBar({ rest, onAdjust, onSkip }: RestTimerBarProps) {
+  const now = useNow(250);
   const remaining = Date.parse(rest.endsAt) - now;
   const over = remaining <= 0;
   const done = rest.totalSeconds > 0 ? Math.min(1, 1 - remaining / (rest.totalSeconds * 1000)) : 1;
