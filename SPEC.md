@@ -32,11 +32,14 @@ The app is for personal use and is shared privately with a few friends on **Andr
 - **Login:** email + password. An unverified account is sent to the code screen, with a "resend code" button.
 - **Forgot password:** enter email → 6-digit code is emailed → enter code → set new password → logged in.
   - Always show "If an account exists, we sent a code" so the app doesn't reveal which emails are registered.
+  - The same `verify-code` screen handles both flows (`type=signup` or `type=recovery`). After a correct recovery code the user has a session, but stays in "recovery mode" (kept in local storage, so it survives an app restart) and only reaches the app after choosing a new password.
+  - Choosing the same password as before is rejected with a field error.
 - **Implementation:**
   - Use `supabase.auth.verifyOtp({ email, token, type })`, with `type: 'email'` for sign-up and `type: 'recovery'` for password reset.
   - The Supabase email templates must contain `{{ .Token }}` instead of the link.
-  - This replaces the current link/deep-link flow in `src/features/auth/api.ts`.
-- Resend buttons have a cooldown (e.g. 60s). Show friendly messages for expired or wrong codes and for rate limits.
+  - The old link/deep-link flow has been removed; the app no longer handles auth URLs.
+- Resend buttons have a 60s cooldown, matching Supabase's minimum interval between emails per user. The cooldown starts right away when a code was just sent (register, forgot password), but not when an unverified user arrives from login, so they can request a fresh code immediately. Show friendly messages for expired or wrong codes and for rate limits.
+- Local development: `supabase/config.jsonc` enables email confirmation and uses `supabase/templates/` (code templates), so the whole flow can be tested with `npx supabase start` and Mailpit (http://127.0.0.1:54324).
 
 **Email sending (custom SMTP):**
 - Supabase's built-in email service only delivers to the project's own team members and has very low limits, so friends would never receive their codes. The project must use **custom SMTP**.

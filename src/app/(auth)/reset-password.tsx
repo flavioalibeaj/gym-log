@@ -18,7 +18,7 @@ import { useUpdatePassword } from '@/features/auth/queries';
 import { resetPasswordSchema, type ResetPasswordValues } from '@/features/auth/schemas';
 
 export default function ResetPasswordScreen() {
-  const { session, isHandlingAuthCallback, isPasswordRecovery, callbackError } = useAuth();
+  const { session, isPasswordRecovery } = useAuth();
   const updatePassword = useUpdatePassword();
   const [visibleField, setVisibleField] = useState<'password' | 'confirm' | null>(null);
   const {
@@ -35,7 +35,10 @@ export default function ResetPasswordScreen() {
     try {
       await updatePassword.mutateAsync(password);
     } catch (error) {
-      if (error instanceof AuthServiceError && error.code === 'weak_password') {
+      if (
+        error instanceof AuthServiceError &&
+        (error.code === 'weak_password' || error.code === 'same_password')
+      ) {
         setError('password', { message: error.message }, { shouldFocus: true });
         return;
       }
@@ -47,23 +50,14 @@ export default function ResetPasswordScreen() {
     }
   });
 
-  if (isHandlingAuthCallback) {
-    return (
-      <AuthScreen title="Checking your link" description="Validating your password recovery link.">
-        <Text>Please wait…</Text>
-      </AuthScreen>
-    );
-  }
-
   if (!session || !isPasswordRecovery) {
     return (
       <AuthScreen
-        title="Invalid reset link"
-        description="This password recovery link is invalid, expired, or has already been used.">
-        <AuthErrorMessage message={callbackError?.message} />
+        title="Reset your password"
+        description="Request a 6-digit code first, then choose a new password.">
         <Link href="/forgot-password" asChild>
           <Button>
-            <Text>Request a new link</Text>
+            <Text>Send me a code</Text>
           </Button>
         </Link>
         <Link href="/login" asChild>
@@ -78,7 +72,7 @@ export default function ResetPasswordScreen() {
   return (
     <AuthScreen
       title="Choose a new password"
-      description="Use a strong password you haven’t used for this account before.">
+      description="Code accepted. Choose a new password; you'll be signed in afterwards.">
       <AuthErrorMessage message={errors.root?.server?.message} />
 
       <Controller

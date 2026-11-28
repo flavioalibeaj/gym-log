@@ -1,9 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Linking from 'expo-linking';
 import {
   createContext,
-  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -11,10 +9,7 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import {
-  authService,
-  type AuthServiceError,
-} from '@/features/auth/api';
+import { authService } from '@/features/auth/api';
 
 const RECOVERY_PENDING_KEY = 'gym-log.auth.recovery-pending';
 
@@ -47,16 +42,16 @@ export type AuthContextValue = {
   user: User | null;
   session: Session | null;
   isLoading: boolean;
-  isHandlingAuthCallback: boolean;
   isAuthenticated: boolean;
+  /** True between a verified recovery code and choosing a new password. */
   isPasswordRecovery: boolean;
-  callbackError: AuthServiceError | null;
-  clearCallbackError: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
+  verifySignUpCode: (email: string, token: string) => Promise<void>;
+  resendSignUpCode: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
-  resendVerification: (email: string) => Promise<void>;
+  verifyRecoveryCode: (email: string, token: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
 };
 
@@ -66,33 +61,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isHandlingAuthCallback, setIsHandlingAuthCallback] = useState(false);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
-  const [callbackError, setCallbackError] = useState<AuthServiceError | null>(null);
-
-  const processAuthUrl = useCallback(async (url: string) => {
-    if (!authService.isAuthCallbackUrl(url)) return;
-
-    setIsHandlingAuthCallback(true);
-    setCallbackError(null);
-
-    try {
-      const result = await authService.handleAuthCallback(url);
-      setSession(result.session);
-      const isRecovery = result.kind === 'recovery';
-      setIsPasswordRecovery(isRecovery);
-      writeRecoveryPending(isRecovery);
-    } catch (error) {
-      setCallbackError(authService.mapError(error, 'Unable to process the authentication link.'));
-      setIsPasswordRecovery(readRecoveryPending());
-    } finally {
-      setIsHandlingAuthCallback(false);
-    }
-  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
+    // SIGNED_IN also fires when a stored session is restored, so it must not end a
+    // password recovery: only sign-out, a password sign-in or a new password do.
     const subscription = authService.onAuthStateChange((event, nextSession) => {
       if (!isMounted) return;
 
@@ -101,9 +76,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
         writeRecoveryPending(true);
-      } else if (event === 'SIGNED_IN') {
-        setIsPasswordRecovery(false);
-        writeRecoveryPending(false);
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
         writeRecoveryPending(false);
@@ -112,28 +84,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     });
 
-    const linkingSubscription = Linking.addEventListener('url', ({ url }) => {
-      void processAuthUrl(url);
-    });
-
     async function restoreSession() {
       try {
-        const initialUrl = await Linking.getInitialURL();
+        const restoredSession = await authService.getSession();
+        if (!isMounted) return;
 
-        if (initialUrl && authService.isAuthCallbackUrl(initialUrl)) {
-          await processAuthUrl(initialUrl);
-        } else {
-          const restoredSession = await authService.getSession();
-          if (isMounted) {
-            setSession(restoredSession);
-            setIsPasswordRecovery(Boolean(restoredSession) && readRecoveryPending());
-          }
-        }
+        const isRecovery = Boolean(restoredSession) && readRecoveryPending();
+        setSession(restoredSession);
+        setIsPasswordRecovery(isRecovery);
+        if (!isRecovery) writeRecoveryPending(false);
       } catch (error) {
-        if (isMounted) {
-          setCallbackError(authService.mapError(error, 'Unable to restore the authentication session.'));
-          setSession(null);
-        }
+        // An unreadable session means signed out; the user just signs in again.
+        if (__DEV__) console.warn('[Auth] Unable to restore the session', error);
+        if (isMounted) setSession(null);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -144,9 +107,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => {
       isMounted = false;
       subscription.unsubscribe();
-      linkingSubscription.remove();
     };
-  }, [processAuthUrl, queryClient]);
+  }, [queryClient]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -176,22 +138,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user: session?.user ?? null,
       session,
       isLoading,
-      isHandlingAuthCallback,
       isAuthenticated: session !== null,
       isPasswordRecovery,
-      callbackError,
-      clearCallbackError: () => setCallbackError(null),
       signIn: async (email, password) => {
-        setCallbackError(null);
         await authService.signIn(email, password);
+        setIsPasswordRecovery(false);
+        writeRecoveryPending(false);
       },
       signUp: async (email, password) => {
-        setCallbackError(null);
         const result = await authService.signUp(email, password);
         return {
           requiresEmailConfirmation: result.requiresEmailConfirmation,
           email: email.trim(),
         };
+      },
+      verifySignUpCode: async (email, token) => {
+        const nextSession = await authService.verifySignUpCode(email, token);
+        setSession(nextSession);
+      },
+      resendSignUpCode: async (email) => {
+        await authService.resendSignUpCode(email);
       },
       signOut: async () => {
         await authService.signOut();
@@ -199,22 +165,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setSession(null);
         setIsPasswordRecovery(false);
         writeRecoveryPending(false);
-        setCallbackError(null);
       },
       requestPasswordReset: async (email) => {
         await authService.requestPasswordReset(email);
       },
-      resendVerification: async (email) => {
-        await authService.resendVerification(email);
+      verifyRecoveryCode: async (email, token) => {
+        // Enter recovery mode before the session exists, so the route guard keeps the
+        // user on the auth screens instead of briefly showing the app.
+        setIsPasswordRecovery(true);
+        writeRecoveryPending(true);
+        try {
+          const nextSession = await authService.verifyRecoveryCode(email, token);
+          setSession(nextSession);
+        } catch (error) {
+          setIsPasswordRecovery(false);
+          writeRecoveryPending(false);
+          throw error;
+        }
       },
       updatePassword: async (password) => {
         await authService.updatePassword(password);
         setIsPasswordRecovery(false);
         writeRecoveryPending(false);
-        setCallbackError(null);
       },
     }),
-    [callbackError, isHandlingAuthCallback, isLoading, isPasswordRecovery, queryClient, session]
+    [isLoading, isPasswordRecovery, queryClient, session]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

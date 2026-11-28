@@ -8,11 +8,6 @@ import { createWrapper, mockAuthProviderApi } from '@/features/auth/test-utils';
 const mockPush = jest.fn();
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('expo-linking', () => ({
-  getInitialURL: jest.fn().mockResolvedValue(null),
-  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
-  createURL: jest.fn((path: string) => `gymlog://${path}`),
-}));
 jest.mock('expo-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
   router: { push: (...args: unknown[]) => mockPush(...args) },
@@ -71,8 +66,8 @@ describe('LoginScreen', () => {
 
     await waitFor(() =>
       expect(mockPush).toHaveBeenCalledWith({
-        pathname: '/verify-email',
-        params: { email: 'a@b.co' },
+        pathname: '/verify-code',
+        params: { email: 'a@b.co', type: 'signup' },
       })
     );
   });

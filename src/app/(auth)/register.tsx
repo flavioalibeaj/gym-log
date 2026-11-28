@@ -35,7 +35,10 @@ export default function RegisterScreen() {
       const result = await signUp.mutateAsync({ email, password });
 
       if (result.requiresEmailConfirmation) {
-        router.replace({ pathname: '/verify-email', params: { email: result.email } });
+        router.replace({
+          pathname: '/verify-code',
+          params: { email: result.email, type: 'signup', sent: '1' },
+        });
       }
     } catch (error) {
       if (error instanceof AuthServiceError && error.code === 'weak_password') {

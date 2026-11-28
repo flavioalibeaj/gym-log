@@ -39,7 +39,28 @@ export const resetPasswordSchema = z
     path: ['confirmPassword'],
   });
 
+export const otpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit code from the email.');
+
+export const verifyCodeSchema = z.object({
+  code: otpCodeSchema,
+});
+
+export const codeTypeSchema = z.enum(['signup', 'recovery']);
+
+/** Route params for the verify-code screen. They come from the URL, so treat them as untrusted. */
+export const verifyCodeParamsSchema = z.object({
+  email: emailSchema,
+  type: codeTypeSchema,
+  sent: z.literal('1').optional(),
+});
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type RegistrationValues = z.infer<typeof registrationSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+export type VerifyCodeValues = z.infer<typeof verifyCodeSchema>;
+export type CodeType = z.infer<typeof codeTypeSchema>;
+export type VerifyCodeParams = z.infer<typeof verifyCodeParamsSchema>;
