@@ -2,23 +2,20 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   View,
 } from 'react-native';
 
-import { LoadingButton } from '@/components/loading-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
-import { ExercisesServiceError } from '@/features/exercises/api';
+import { CustomExerciseActions } from '@/features/exercises/components/CustomExerciseActions';
 import { ExerciseNoteEditor } from '@/features/exercises/components/ExerciseNoteEditor';
 import { equipmentLabel, TRACKING_TYPE_LABELS } from '@/features/exercises/labels';
 import {
-  useDeleteExercise,
   useExercise,
   useMuscleGroups,
   useRecordExerciseView,
@@ -48,7 +45,6 @@ function ExerciseDetail({ id }: { id: string }) {
   const exercise = useExercise(id);
   const muscleGroups = useMuscleGroups();
   const recordView = useRecordExerciseView();
-  const remove = useDeleteExercise();
   const recordedId = useRef<string | null>(null);
 
   const data = exercise.data;
@@ -92,40 +88,6 @@ function ExerciseDetail({ id }: { id: string }) {
     { label: 'Equipment', value: equipmentLabel(data.equipment) ?? 'None' },
     { label: 'Tracks', value: TRACKING_TYPE_LABELS[data.tracking_type] },
   ];
-
-  const confirmDelete = () => {
-    Alert.alert(
-      'Delete exercise?',
-      `“${data.name}” will be removed. If it's used in a program or a logged workout, it's archived instead, so your history stays intact.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            remove.mutate(id, {
-              onSuccess: (result) => {
-                if (result === 'archived') {
-                  Alert.alert(
-                    'Exercise archived',
-                    "It's hidden from the library. Your programs and history still show it."
-                  );
-                }
-                router.back();
-              },
-            }),
-        },
-      ]
-    );
-  };
-
-  let deleteError: string | null = null;
-  if (remove.isError) {
-    deleteError =
-      remove.error instanceof ExercisesServiceError
-        ? remove.error.message
-        : 'Unable to delete the exercise. Try again.';
-  }
 
   return (
     <KeyboardAvoidingView
@@ -183,35 +145,7 @@ function ExerciseDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
 
-        {isCustom && !data.archived_at ? (
-          <View className="gap-3">
-            {deleteError ? (
-              <Text className="text-sm text-destructive" accessibilityLiveRegion="polite">
-                {deleteError}
-              </Text>
-            ) : null}
-            <View className="flex-row gap-3">
-              <Button
-                variant="outline"
-                className="min-h-11 flex-1"
-                accessibilityLabel="Edit exercise"
-                onPress={() =>
-                  router.push({ pathname: '/exercises/[id]/edit', params: { id } })
-                }>
-                <Text>Edit</Text>
-              </Button>
-              <LoadingButton
-                variant="destructive"
-                className="min-h-11 flex-1"
-                accessibilityLabel="Delete exercise"
-                isLoading={remove.isPending}
-                loadingText="Deleting…"
-                onPress={confirmDelete}>
-                <Text>Delete</Text>
-              </LoadingButton>
-            </View>
-          </View>
-        ) : null}
+        {isCustom ? <CustomExerciseActions exercise={data} /> : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

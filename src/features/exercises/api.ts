@@ -146,6 +146,58 @@ export const exercisesService = {
     return data;
   },
 
+  /** Whether a split, program or logged workout on the server uses the custom exercise. */
+  async isInUse(id: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc('custom_exercise_in_use', { p_exercise_id: id });
+
+    if (error) throw mapError(error, 'Unable to check whether this exercise is used.');
+    return data;
+  },
+
+  /** The user's archived custom exercises, by name. */
+  async listArchivedExercises(): Promise<Exercise[]> {
+    const { data, error } = await supabase
+      .from('exercises')
+      .select(EXERCISE_COLUMNS)
+      .not('user_id', 'is', null)
+      .not('archived_at', 'is', null)
+      .order('name');
+
+    if (error) throw mapError(error, 'Unable to load your archived exercises.');
+    return data;
+  },
+
+  /** Hides a custom exercise from the library. History and programs keep showing it. */
+  async archiveExercise(id: string): Promise<Exercise> {
+    const { data, error } = await supabase
+      .from('exercises')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('id', id)
+      .not('user_id', 'is', null)
+      .select(EXERCISE_COLUMNS)
+      .single();
+
+    if (error) throw mapError(error, 'Unable to archive the exercise. Try again.');
+    return data;
+  },
+
+  /**
+   * Brings an archived exercise back to the library. Fails with
+   * `duplicate_name` when another active exercise has its name.
+   */
+  async restoreExercise(id: string): Promise<Exercise> {
+    const { data, error } = await supabase
+      .from('exercises')
+      .update({ archived_at: null })
+      .eq('id', id)
+      .not('user_id', 'is', null)
+      .select(EXERCISE_COLUMNS)
+      .single();
+
+    if (error) throw mapError(error, 'Unable to restore the exercise. Try again.');
+    return data;
+  },
+
   /** Deletes an unused custom exercise, or archives it if anything references it. */
   async deleteExercise(id: string): Promise<DeleteExerciseResult> {
     const { data, error } = await supabase.rpc('delete_custom_exercise', { p_exercise_id: id });

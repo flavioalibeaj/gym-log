@@ -161,3 +161,18 @@ export function useLocalCompletedWorkouts() {
     [entries]
   );
 }
+
+/**
+ * Whether a workout on this device (in progress or not synced yet) uses the
+ * exercise. The server can't see those, so deleting must treat it as used.
+ */
+export function useExerciseOnDevice(exerciseId: string) {
+  return useStoredWorkouts().some(
+    (entry) =>
+      entry.syncState !== 'synced' &&
+      entry.workout.exercises.some(
+        (exercise) =>
+          exercise.exerciseId === exerciseId || exercise.swappedFromExerciseId === exerciseId
+      )
+  );
+}
