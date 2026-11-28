@@ -582,9 +582,20 @@ export type Database = {
         Args: { p_program_id: string; p_start_date?: string }
         Returns: undefined
       }
+      delete_custom_exercise: {
+        Args: { p_exercise_id: string }
+        Returns: string
+      }
       duplicate_program: {
         Args: { p_name: string; p_program_id: string }
         Returns: string
+      }
+      recent_exercises: {
+        Args: { p_limit?: number }
+        Returns: {
+          exercise_id: string
+          last_used_at: string
+        }[]
       }
       revert_program: { Args: { p_program_id: string }; Returns: undefined }
       start_program: {
