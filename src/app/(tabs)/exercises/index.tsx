@@ -28,7 +28,7 @@ export default function ExerciseLibraryScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top', 'left', 'right']}>
       <View className="gap-3 pb-3 pt-4">
         <View className="flex-row items-center justify-between gap-3 px-5">
-          <Text variant="h3" accessibilityRole="header">
+          <Text variant="h3">
             Exercises
           </Text>
           <Button

@@ -137,7 +137,7 @@ function ExerciseDetail({ id }: { id: string }) {
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="mx-auto w-full max-w-xl gap-5 px-5 pb-12 pt-5">
         <View className="gap-2">
-          <Text variant="h3" accessibilityRole="header">
+          <Text variant="h3">
             {data.name}
           </Text>
           <View className="flex-row flex-wrap gap-2">
