@@ -103,14 +103,21 @@ Friends have their own accounts, so each user can delete their account and all t
 
   The logging screen shows the input fields that match the exercise's tracking type.
 - **Cardio:** not in the premade seed for now. None of the fixed muscle groups fit cardio, so `distance_time` exists in the schema but no premade exercise uses it yet.
-- **Custom exercises:** the user can create one with a name, muscle group, equipment and tracking type. Only that user can see it.
-  - Custom exercises are archived rather than hard-deleted when they have history, so the history stays intact.
-- **Exercise notes:** one long-lived note per user per exercise, e.g. "I prefer high bar over low bar". Works for premade and custom exercises. Shown on the exercise detail screen and at the top of that exercise during a workout.
-- **Exercise library screen:**
-  - search by name
-  - filter by muscle group
-  - "Recently used" section at the top
-  - tap an exercise → detail: notes, history, chart
+- **Custom exercises:** the user can create one with a name, muscle group, equipment (one of the equipment values in section 5, or none) and tracking type. Only that user can see it.
+  - They can be edited and deleted. Premade exercises can't.
+  - **Delete** (`delete_custom_exercise` RPC): an exercise that nothing references is really deleted, along with its note. One that's used in a template, program or logged workout is archived instead (`archived_at`), so the history stays intact. Archived exercises are hidden from the library, and their name can be reused.
+  - The **tracking type** can't change once the exercise appears in a logged workout, because the old sets would lose their meaning. A database trigger enforces this, and the form shows it as a field error.
+  - A custom exercise may have the same name as a premade one. Custom exercises carry a "Custom" badge in the list. Two of your own active exercises can't share a name (case and spaces ignored).
+- **Exercise notes:** one long-lived note per user per exercise, e.g. "I prefer high bar over low bar". Works for premade and custom exercises. Shown on the exercise detail screen and at the top of that exercise during a workout. Saving an empty note removes it.
+- **Exercise library screen** (Exercises tab):
+  - search by name: every word must appear in the name, in any order, ignoring case and punctuation ("pull up" finds "Pull-up"). The whole list is cached, so search and filtering run on the device and work offline.
+  - filter by muscle group (chips; "All" clears the filter)
+  - "Recently used" section at the top, hidden while searching or filtering. It merges, newest first, up to 8 exercises from:
+    - the user's completed workouts (`recent_exercises` RPC), and
+    - exercises the user opened recently, stored **on the device** (the last 10 per user, not synced), so the section is useful before any workout is logged.
+  - the library grouped by muscle group
+  - "New" button. When a search finds nothing, the app offers to create an exercise with that name.
+  - tap an exercise → detail: info, notes, history and chart (history and chart come in phase 7; until then the section is a placeholder)
 
 ### 3.5 Splits (templates)
 
@@ -376,6 +383,10 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 - `revert_program(program_id)`: deletes the program's days and exercises and copies them again from the template.
 - `duplicate_program(program_id, name)`: copies the program as status 'saved'.
 - `activate_program(program_id)`: marks the current active program completed and activates this one.
+- `delete_custom_exercise(exercise_id)`: returns `'deleted'` or `'archived'` (see section 3.4). Only the caller's own custom exercises.
+- `recent_exercises(limit)`: `(exercise_id, last_used_at)` from the caller's completed workouts (`done` exercises only), newest first.
+
+Trigger `exercises_lock_tracking_type` rejects a `tracking_type` change on an exercise that has `workout_exercises` rows, with errcode `GL001`. Added in phase 3 (`20261130120000_exercise_library.sql`).
 
 The child tables (`template_days`, `template_exercises`, `program_days`, `program_exercises`, `workout_exercises`, `workout_sets`) have RLS policies that check ownership through their parent row. Add indexes on every foreign key, plus `(user_id, started_at desc)` on `workouts` and `(exercise_id)` on `workout_exercises` for history queries.
 
