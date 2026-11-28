@@ -105,6 +105,9 @@ describe('ActiveWorkout', () => {
     expect(screen.getAllByText('First time in this program')).toHaveLength(2);
     expect(await screen.findByText('Elbows tucked')).toBeOnTheScreen();
     expect(screen.getByText('4 × 5–8 · rest 150s')).toBeOnTheScreen();
+    // Column labels once per exercise, above its sets.
+    expect(screen.getAllByText('Reps', { includeHiddenElements: true })).toHaveLength(3);
+    expect(screen.getAllByText('kg', { includeHiddenElements: true })).toHaveLength(3);
 
     await fireEvent.changeText(screen.getByLabelText('Barbell Bench Press set 1 reps'), '10f?');
     expect(screen.getByLabelText('Barbell Bench Press set 1 reps').props.value).toBe('10');

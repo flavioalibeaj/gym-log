@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/text';
 import type { Profile } from '@/features/profile/api';
 import { restLabel, setsRepsLabel } from '@/features/programs/schedule';
 import type { WorkoutActions } from '@/features/workout/actions';
-import { SetRow } from '@/features/workout/components/SetRow';
+import { SetColumnsHeader, SetRow } from '@/features/workout/components/SetRow';
 import { formatSets } from '@/features/workout/format';
 import type { LocalExercise } from '@/features/workout/schemas';
 import type { LastTime } from '@/features/workout/session';
@@ -70,6 +70,9 @@ export function ExerciseCard({
       <CardContent className="gap-2 px-2">
         {skipped ? null : (
           <>
+            {exercise.sets.length > 0 ? (
+              <SetColumnsHeader trackingType={exercise.trackingType} unit={profile.unit} />
+            ) : null}
             {exercise.sets.map((set) => (
               <SetRow
                 key={set.id}

@@ -71,7 +71,6 @@ export function SetRow({
 
   const usesWeight = trackingType in WEIGHT_LABELS;
   const usesReps = trackingType !== 'time' && trackingType !== 'distance_time';
-  const usesDuration = trackingType === 'time' || trackingType === 'distance_time';
   const usesDistance = trackingType === 'distance_time';
 
   const changeWeight = (text: string) => {
@@ -127,81 +126,97 @@ export function SetRow({
 
   const canFail = set.reps !== null && set.reps >= 1;
 
+  const markers = usesReps ? (
+    <View className="flex-row justify-center gap-1">
+      <MarkerToggle
+        label={`${label} failed last rep`}
+        text="F"
+        active={set.failedLastRep}
+        disabled={!canFail}
+        onPress={() => onChange({ failedLastRep: !set.failedLastRep })}
+      />
+      <MarkerToggle
+        label={`${label} unsure of reps`}
+        text="?"
+        active={set.repsUncertain}
+        onPress={() => onChange({ repsUncertain: !set.repsUncertain })}
+      />
+    </View>
+  ) : null;
+
   return (
-    <View className={cn('gap-2 rounded-lg px-2 py-2', done && 'bg-primary/10')}>
-      <View className="flex-row items-center gap-2">
-        <Text className="w-6 text-center font-semibold" accessibilityLabel={`Set ${set.setNumber}`}>
+    <View className={cn('gap-1 rounded-lg py-2', done && 'bg-primary/10')}>
+      {/* Line 1: the values and the check, in the columns of SetColumnsHeader. */}
+      <View className={ROW}>
+        <Text
+          className={cn(COLUMN_SET, 'text-center font-semibold')}
+          accessibilityLabel={`Set ${set.setNumber}`}>
           {set.setNumber}
         </Text>
 
-        {usesWeight ? (
-          <View className="flex-1 flex-row items-center gap-1">
-            <StepButton label={`${label} less weight`} text="−" onPress={() => stepWeight(-1)} />
+        <View className={cn(COLUMN_MAIN, 'flex-row items-center gap-1')}>
+          {usesWeight ? (
+            <>
+              <StepButton label={`${label} less weight`} text="−" onPress={() => stepWeight(-1)} />
+              <Input
+                accessibilityLabel={`${label} ${WEIGHT_LABELS[trackingType]}`}
+                className={FIELD}
+                keyboardType="decimal-pad"
+                value={weightText}
+                onChangeText={changeWeight}
+                selectTextOnFocus
+              />
+              <StepButton label={`${label} more weight`} text="+" onPress={() => stepWeight(1)} />
+            </>
+          ) : null}
+          {usesDistance ? (
             <Input
-              accessibilityLabel={`${label} ${WEIGHT_LABELS[trackingType]}`}
-              className="h-11 min-w-0 flex-1 px-2 text-center"
+              accessibilityLabel={`${label} distance in km`}
+              className={FIELD}
               keyboardType="decimal-pad"
-              placeholder={unit}
-              value={weightText}
-              onChangeText={changeWeight}
+              value={distanceText}
+              onChangeText={changeDistance}
               selectTextOnFocus
             />
-            <StepButton label={`${label} more weight`} text="+" onPress={() => stepWeight(1)} />
-          </View>
-        ) : null}
+          ) : null}
+          {trackingType === 'time' ? (
+            <Input
+              accessibilityLabel={`${label} duration`}
+              className={FIELD}
+              keyboardType="numbers-and-punctuation"
+              placeholder="m:ss"
+              value={durationText}
+              onChangeText={changeDuration}
+              selectTextOnFocus
+            />
+          ) : null}
+        </View>
 
-        {usesDistance ? (
-          <Input
-            accessibilityLabel={`${label} distance in km`}
-            className="h-11 min-w-0 flex-1 px-2 text-center"
-            keyboardType="decimal-pad"
-            placeholder="km"
-            value={distanceText}
-            onChangeText={changeDistance}
-            selectTextOnFocus
-          />
-        ) : null}
-
-        {usesDuration ? (
-          <Input
-            accessibilityLabel={`${label} duration`}
-            className="h-11 min-w-0 flex-1 px-2 text-center"
-            keyboardType="numbers-and-punctuation"
-            placeholder="m:ss"
-            value={durationText}
-            onChangeText={changeDuration}
-            selectTextOnFocus
-          />
-        ) : null}
-
-        {usesReps ? (
-          <View className="flex-row items-center gap-1">
+        <View className={cn(COLUMN_SIDE, 'flex-row')}>
+          {usesReps ? (
             <Input
               accessibilityLabel={`${label} reps`}
-              className="h-11 w-14 px-1 text-center"
+              className={FIELD}
               keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="reps"
               value={repsText}
               onChangeText={changeReps}
               selectTextOnFocus
             />
-            <MarkerToggle
-              label={`${label} failed last rep`}
-              text="F"
-              active={set.failedLastRep}
-              disabled={!canFail}
-              onPress={() => onChange({ failedLastRep: !set.failedLastRep })}
+          ) : null}
+          {trackingType === 'distance_time' ? (
+            <Input
+              accessibilityLabel={`${label} duration`}
+              className={FIELD}
+              keyboardType="numbers-and-punctuation"
+              placeholder="m:ss"
+              value={durationText}
+              onChangeText={changeDuration}
+              selectTextOnFocus
             />
-            <MarkerToggle
-              label={`${label} unsure of reps`}
-              text="?"
-              active={set.repsUncertain}
-              onPress={() => onChange({ repsUncertain: !set.repsUncertain })}
-            />
-          </View>
-        ) : null}
+          ) : null}
+        </View>
 
         <Pressable
           accessibilityRole="checkbox"
@@ -209,44 +224,104 @@ export function SetRow({
           accessibilityState={{ checked: done }}
           onPress={onToggleComplete}
           className={cn(
-            'h-11 w-11 items-center justify-center rounded-md border',
+            COLUMN_DONE,
+            'h-11 items-center justify-center rounded-md border',
             done ? 'border-primary bg-primary' : 'border-input bg-background active:bg-accent'
           )}>
-          <Text className={cn('text-lg font-bold', done ? 'text-primary-foreground' : 'text-muted-foreground')}>
+          <Text
+            className={cn(
+              'text-lg font-bold',
+              done ? 'text-primary-foreground' : 'text-muted-foreground'
+            )}>
             ✓
           </Text>
         </Pressable>
       </View>
 
-      <View className="flex-row flex-wrap items-center gap-2 pl-8">
-        {profile.show_rir ? (
-          <View className="flex-row items-center gap-1">
-            <Text variant="muted">RIR</Text>
-            <Input
-              accessibilityLabel={`${label} reps in reserve`}
-              className="h-11 w-12 px-1 text-center"
-              keyboardType="number-pad"
-              value={rirText}
-              onChangeText={changeRir}
-              selectTextOnFocus
-            />
-          </View>
-        ) : null}
-        {profile.show_set_type ? (
+      {/* Line 2: note / RIR / set type, and the rep markers right under the reps field. */}
+      <View className={ROW}>
+        <View className={COLUMN_SET} />
+        <View className={cn(COLUMN_MAIN, 'flex-row flex-wrap items-center gap-2')}>
           <SmallButton
-            label={`${label} set type: ${set.setType ? SET_TYPE_LABELS[set.setType] : 'none'}`}
-            text={set.setType ? SET_TYPE_LABELS[set.setType] : 'Set type'}
-            active={set.setType !== null}
-            onPress={cycleSetType}
+            label={set.note ? `${label} note: ${set.note}` : `Add a note to ${label}`}
+            text={set.note ? `Note: ${set.note}` : '+ Note'}
+            active={!!set.note}
+            onPress={onEditNote}
           />
-        ) : null}
-        <SmallButton
-          label={set.note ? `${label} note: ${set.note}` : `Add a note to ${label}`}
-          text={set.note ? `Note: ${set.note}` : '+ Note'}
-          active={!!set.note}
-          onPress={onEditNote}
-        />
+          {profile.show_rir ? (
+            <View className="flex-row items-center gap-1">
+              <Text variant="muted" className="text-sm">
+                RIR
+              </Text>
+              <Input
+                accessibilityLabel={`${label} reps in reserve`}
+                className="h-11 w-11 px-1 text-center"
+                keyboardType="number-pad"
+                value={rirText}
+                onChangeText={changeRir}
+                selectTextOnFocus
+              />
+            </View>
+          ) : null}
+          {profile.show_set_type ? (
+            <SmallButton
+              label={`${label} set type: ${set.setType ? SET_TYPE_LABELS[set.setType] : 'none'}`}
+              text={set.setType ? SET_TYPE_LABELS[set.setType] : 'Type'}
+              active={set.setType !== null}
+              onPress={cycleSetType}
+            />
+          ) : null}
+        </View>
+        <View className={COLUMN_SIDE}>{markers}</View>
+        <View className={COLUMN_DONE} />
       </View>
+    </View>
+  );
+}
+
+// Shared by the header and the rows, so the labels line up with the fields.
+const ROW = 'flex-row items-center gap-2 px-2';
+const COLUMN_SET = 'w-6';
+const COLUMN_MAIN = 'min-w-0 flex-1';
+const COLUMN_SIDE = 'w-16';
+const COLUMN_DONE = 'w-11';
+const FIELD = 'h-11 min-w-0 flex-1 px-1 text-center';
+
+const MAIN_LABELS: Record<TrackingType, (unit: string) => string> = {
+  weight_reps: (unit) => unit,
+  bodyweight_reps: (unit) => `+${unit}`,
+  assisted_reps: (unit) => `−${unit} assist`,
+  time: () => 'Time',
+  distance_time: () => 'km',
+};
+
+const SIDE_LABELS: Record<TrackingType, string> = {
+  weight_reps: 'Reps',
+  bodyweight_reps: 'Reps',
+  assisted_reps: 'Reps',
+  time: '',
+  distance_time: 'Time',
+};
+
+type SetColumnsHeaderProps = { trackingType: TrackingType; unit: string };
+
+/** "Set · kg · Reps" once above an exercise's set rows. */
+export function SetColumnsHeader({ trackingType, unit }: SetColumnsHeaderProps) {
+  return (
+    <View
+      className={ROW}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants">
+      <Text variant="muted" className={cn(COLUMN_SET, 'text-center text-xs')}>
+        Set
+      </Text>
+      <Text variant="muted" className={cn(COLUMN_MAIN, 'text-center text-xs')}>
+        {MAIN_LABELS[trackingType](unit)}
+      </Text>
+      <Text variant="muted" className={cn(COLUMN_SIDE, 'text-center text-xs')}>
+        {SIDE_LABELS[trackingType]}
+      </Text>
+      <View className={COLUMN_DONE} />
     </View>
   );
 }
@@ -280,8 +355,9 @@ function MarkerToggle({ label, text, active, disabled, onPress }: MarkerTogglePr
       accessibilityState={{ checked: active, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={{ left: 4, right: 4 }}
       className={cn(
-        'h-11 w-8 items-center justify-center rounded-md border',
+        'h-11 w-[30px] items-center justify-center rounded-md border',
         active ? 'border-primary bg-primary' : 'border-input bg-background',
         disabled && 'opacity-40'
       )}>
