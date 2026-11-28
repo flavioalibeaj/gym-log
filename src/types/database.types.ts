@@ -150,6 +150,35 @@ export type Database = {
         }
         Relationships: []
       }
+      program_day_skips: {
+        Row: {
+          created_at: string
+          id: string
+          program_day_id: string
+          program_week: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          program_day_id: string
+          program_week: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          program_day_id?: string
+          program_week?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_day_skips_program_day_id_fkey"
+            columns: ["program_day_id"]
+            isOneToOne: false
+            referencedRelation: "program_days"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       program_days: {
         Row: {
           id: string

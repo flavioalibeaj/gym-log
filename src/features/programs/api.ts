@@ -110,7 +110,8 @@ const SPLIT_WITH_DAYS = `${SPLIT_COLUMNS}, template_days(id, position, name, def
 // Errors
 // ---------------------------------------------------------------------------
 
-function mapError(error: PostgrestError, fallback: string): ProgramsServiceError {
+/** Also used by the dashboard, which reads program workouts and skips. */
+export function mapError(error: PostgrestError, fallback: string): ProgramsServiceError {
   // Development only. `details` is left out on purpose: it can contain row values.
   if (__DEV__) {
     console.warn(`[programs] ${fallback}`, {

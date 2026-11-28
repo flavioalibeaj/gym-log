@@ -242,6 +242,17 @@ Starting a split creates a **program**: the user's own copy that can be changed 
 - **Last session:** date, day name, duration, number of sets.
 - **Start workout** button. If a workout is already in progress, it says **Resume workout**.
 - No active program → a call to action to choose a split.
+- **Rules (decided in phase 5, `src/features/dashboard/today.ts`):**
+  - **Program week:** week 1 is the 7 days from `start_date`, week 2 the next 7, and so on. "Earlier this week" means earlier in the current program week, so a program started on a Thursday has Thursday–Wednesday weeks. Each weekday occurs once per week.
+  - **Done:** a day is done for the week when a completed workout of the program has its `program_day_id` and the same `program_week`. A missed day done later in the week (via **Do it now**) counts too.
+  - **Missed** (fixed weekdays only): a day whose weekday falls earlier in the current week, never before `start_date`, that isn't done and wasn't skipped. Each missed day gets its own row, oldest first.
+  - **Skip** stores a row in `program_day_skips` (day + program week). It follows the account.
+  - **Next in sequence:** the day after the most recent completed workout of the program, by position, wrapping around. If there's none, or that day was deleted, the first day. If that workout was today, the card says "You did Push A today. Up next:".
+  - **Before `start_date`:** "Starts <date> · N weeks" plus the first workout. **After the last week** (week > `total_weeks`, both modes): the end-of-program card offers **Extend** (+1 / +2 / +4), **Finish** (marks it completed; it then appears under Saved copies) and **Start a new program** (choose a split).
+  - **Last session:** the newest completed workout from any program: date (Today / Yesterday / date), day name, duration and the number of completed sets.
+  - Planned sets shown on the dashboard follow the set progression for the current week.
+  - Until phase 6, **Start workout** / **Do it now** open a placeholder `workout/[id]` screen (`id=new&dayId=…&week=…`) that shows the day and saves nothing, and **Resume** never shows (`useInProgressWorkout` returns null until SQLite arrives).
+  - **Sign out** stays at the bottom of the dashboard until Settings (phase 8).
 
 ### 3.8 Active workout (most important screen)
 
@@ -324,7 +335,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   exercises   Library, exercise detail (notes, history, chart), new exercise
   history     Workouts list, workout detail, programs list
   settings    Settings, account, delete account, about
-workout/[id]  Active workout (full screen, outside tabs)
+workout/[id]  Active workout (full screen, outside tabs; a placeholder until phase 6)
 ```
 
 ## 5. Database (Supabase / Postgres)
@@ -369,6 +380,11 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 
 **`program_exercises`**
 - `id`, `program_day_id`, `exercise_id`, `position`, `sets`, `rep_min`, `rep_max`, `rest_seconds`, `set_progression`
+
+**`program_day_skips`** (added in phase 5, `20261202120000_program_day_skips.sql`)
+- `id`, `program_day_id` (`on delete cascade`), `program_week` (1–104), `created_at`
+- Unique `(program_day_id, program_week)`. RLS through the day's program; select / insert / delete only (no update).
+- A missed fixed-weekday day the user chose to **Skip** on the dashboard. Part of the program, not the logs.
 
 ### Logs (snapshots, never rewritten)
 

@@ -9,8 +9,8 @@ select no_plan();
 -- ---------------------------------------------------------------------------
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  13,
-  'public schema has the 13 spec tables'
+  14,
+  'public schema has the 14 spec tables'
 );
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity),
