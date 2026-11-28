@@ -143,3 +143,40 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 ### Later (optional)
 
 If the app ever outgrows Gmail (about 500 emails/day) or emails land in spam often: buy a domain, set up a transactional email provider such as Resend or Postmark with that domain, and replace the SMTP settings in step 3. No code changes are needed.
+
+---
+
+## [ ] Test the rest timer notification on a real build (not Expo Go)
+
+**Status:** Not blocked.
+**Needed before:** Trusting the rest timer notification's timing (phase 6). Expo Go ignores the app's own Android permissions, so exact alarms only work in a build of this app.
+
+### Why this is needed
+
+- Phase 6 added native config in `app.json`: the `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM` permissions and the `expo-notifications` plugin. Native config only takes effect in a build made from this project.
+- In Expo Go everything else works, but the "rest is over" notification may arrive a little late.
+
+### Steps (pick one)
+
+**A. Development build on your phone with EAS (no Android Studio needed)**
+1. `npx eas-cli@latest login` (create a free Expo account if needed).
+2. `npx eas-cli@latest build:configure` once, which creates `eas.json`. Ask Claude to review it before committing.
+3. A development build needs the `expo-dev-client` package. Ask Claude to add it (new dependency), or use option B.
+4. `npx eas-cli@latest build --profile development --platform android`, install the APK from the link, then `npx expo start` and open the project in it.
+
+**B. Preview APK (what friends will install, see SPEC section 8)**
+1. Same login and `eas.json` steps as above, with a `preview` profile (`android.buildType: "apk"`). This is planned for phase 9, so it can wait until then.
+
+**C. Local build (needs Android Studio + SDK installed)**
+1. `npx expo run:android` with the phone connected by USB.
+
+### Check
+
+- Start a workout, complete a set, lock the phone. The notification arrives right when the rest ends.
+- Android → Settings → Apps → Gym Log → **Alarms & reminders** is on.
+- Turn it off, start a new workout: the app explains once and offers to open the setting.
+
+### Done when
+
+- [ ] A build of this app is installed on the phone
+- [ ] The rest notification arrives on time with the phone locked

@@ -313,7 +313,11 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - **End:** only completed sets are saved. An exercise without a completed set is saved as skipped. The summary's numbers follow the same rule.
   - **Forgot to end:** after 4 hours, a card offers *End at last set (time)*, *End now* or *I'm still going*. No date picker.
   - **Minimize** leaves the workout running; the dashboard resumes it.
-  - Rest notifications are scheduled for the end time on a per-alert-setting Android channel (sound / vibration / both). Without the exact-alarm permission, Android may deliver them a little late; the in-app timer is always exact.
+  - Rest notifications are scheduled for the end time on a per-alert-setting Android channel (sound / vibration / both), with `delivery: 'alarmClock'` so Android never delays them.
+    - `app.json` declares `SCHEDULE_EXACT_ALARM` and `USE_EXACT_ALARM` (granted automatically on Android 13+, on by default on Android 12). If exact alarms are off anyway, the app explains once and opens the system setting; without them, notifications fall back to best effort. The in-app timer is always exact.
+    - The `expo-notifications` plugin runs with `enableRemoteNotifications: false`: local notifications only, so iOS needs no push entitlement. iOS delivers scheduled local notifications on time without extra config.
+    - `USE_EXACT_ALARM` is fine for a private APK. Google Play only allows it for alarm/calendar apps, so drop it (keep `SCHEDULE_EXACT_ALARM`) if the app is ever published there.
+    - Native config: Expo Go ignores these permissions, so exact timing needs a development or preview build.
 
 ### 3.9 History
 
