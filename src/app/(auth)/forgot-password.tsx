@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 
 import { LoadingButton } from '@/components/loading-button';
@@ -27,10 +27,14 @@ export default function ForgotPasswordScreen() {
   const onSubmit = handleSubmit(async ({ email }) => {
     try {
       await requestPasswordReset.mutateAsync(email);
+      // Same next step whether or not the account exists, so registered emails aren't revealed.
+      router.push({
+        pathname: '/verify-code',
+        params: { email: email.trim(), type: 'recovery', sent: '1' },
+      });
     } catch (error) {
       setError('root.server', {
-        message:
-          error instanceof AuthServiceError ? error.message : 'Unable to send the reset email.',
+        message: error instanceof AuthServiceError ? error.message : 'Unable to send the code.',
       });
     }
   });
@@ -38,7 +42,7 @@ export default function ForgotPasswordScreen() {
   return (
     <AuthScreen
       title="Reset your password"
-      description="We’ll send instructions if an account can receive password reset email."
+      description="Enter your email and we'll send you a 6-digit code to reset your password."
       footer={
         <Link href="/login" asChild>
           <Button variant="link">
@@ -46,46 +50,37 @@ export default function ForgotPasswordScreen() {
           </Button>
         </Link>
       }>
-      {requestPasswordReset.isSuccess ? (
-        <Text className="leading-6">
-          If an account exists for that email, a password reset link is on its way. Check your
-          inbox and spam folder.
-        </Text>
-      ) : (
-        <>
-          <AuthErrorMessage message={errors.root?.server?.message} />
-          <Controller
-            control={control}
-            name="email"
-            render={({ field: { onBlur, onChange, ref, value } }) => (
-              <FormField label="Email" error={errors.email?.message}>
-                <Input
-                  ref={ref}
-                  accessibilityLabel="Email"
-                  aria-invalid={Boolean(errors.email)}
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  inputMode="email"
-                  keyboardType="email-address"
-                  onBlur={onBlur}
-                  onChangeText={onChange}
-                  onSubmitEditing={() => void onSubmit()}
-                  placeholder="you@example.com"
-                  returnKeyType="send"
-                  value={value}
-                />
-              </FormField>
-            )}
-          />
-          <LoadingButton
-            accessibilityLabel="Send reset link"
-            isLoading={isSubmitting || requestPasswordReset.isPending}
-            loadingText="Sending…"
-            onPress={() => void onSubmit()}>
-            <Text>Send reset link</Text>
-          </LoadingButton>
-        </>
-      )}
+      <AuthErrorMessage message={errors.root?.server?.message} />
+      <Controller
+        control={control}
+        name="email"
+        render={({ field: { onBlur, onChange, ref, value } }) => (
+          <FormField label="Email" error={errors.email?.message}>
+            <Input
+              ref={ref}
+              accessibilityLabel="Email"
+              aria-invalid={Boolean(errors.email)}
+              autoCapitalize="none"
+              autoComplete="email"
+              inputMode="email"
+              keyboardType="email-address"
+              onBlur={onBlur}
+              onChangeText={onChange}
+              onSubmitEditing={() => void onSubmit()}
+              placeholder="you@example.com"
+              returnKeyType="send"
+              value={value}
+            />
+          </FormField>
+        )}
+      />
+      <LoadingButton
+        accessibilityLabel="Send code"
+        isLoading={isSubmitting || requestPasswordReset.isPending}
+        loadingText="Sending…"
+        onPress={() => void onSubmit()}>
+        <Text>Send code</Text>
+      </LoadingButton>
     </AuthScreen>
   );
 }

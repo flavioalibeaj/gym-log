@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 // mutation API (isPending / error / isSuccess) as every other server write.
 
 type Credentials = { email: string; password: string };
+type EmailCode = { email: string; code: string };
 
 export function useSignIn() {
   const { signIn } = useAuth();
@@ -19,6 +20,20 @@ export function useSignUp() {
   const { signUp } = useAuth();
   return useMutation({
     mutationFn: ({ email, password }: Credentials) => signUp(email, password),
+  });
+}
+
+export function useVerifySignUpCode() {
+  const { verifySignUpCode } = useAuth();
+  return useMutation({
+    mutationFn: ({ email, code }: EmailCode) => verifySignUpCode(email, code),
+  });
+}
+
+export function useResendSignUpCode() {
+  const { resendSignUpCode } = useAuth();
+  return useMutation({
+    mutationFn: (email: string) => resendSignUpCode(email),
   });
 }
 
@@ -36,10 +51,10 @@ export function useRequestPasswordReset() {
   });
 }
 
-export function useResendVerification() {
-  const { resendVerification } = useAuth();
+export function useVerifyRecoveryCode() {
+  const { verifyRecoveryCode } = useAuth();
   return useMutation({
-    mutationFn: (email: string) => resendVerification(email),
+    mutationFn: ({ email, code }: EmailCode) => verifyRecoveryCode(email, code),
   });
 }
 

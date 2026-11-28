@@ -1,5 +1,4 @@
 import type { AuthChangeEvent, AuthError, Session } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 
 import { supabase } from '@/lib/supabase';
 
@@ -7,10 +6,12 @@ export type AuthServiceErrorCode =
   | 'invalid_credentials'
   | 'email_not_confirmed'
   | 'email_in_use'
+  | 'email_not_authorized'
   | 'weak_password'
+  | 'same_password'
+  | 'invalid_code'
   | 'rate_limited'
   | 'network_error'
-  | 'invalid_link'
   | 'session_missing'
   | 'unexpected';
 
@@ -24,10 +25,15 @@ export class AuthServiceError extends Error {
   }
 }
 
+function getErrorCode(error: AuthError | Error | null) {
+  if (!error || !('code' in error)) return '';
+  return String(error.code ?? '');
+}
+
 function mapAuthError(error: AuthError | Error | null, fallback: string): AuthServiceError {
   if (error instanceof AuthServiceError) return error;
 
-  const code = 'code' in (error ?? {}) ? String((error as AuthError).code ?? '') : '';
+  const code = getErrorCode(error);
   const message = error?.message.toLowerCase() ?? '';
 
   if (code === 'invalid_credentials') {
@@ -39,17 +45,37 @@ function mapAuthError(error: AuthError | Error | null, fallback: string): AuthSe
   if (code === 'user_already_exists' || code === 'email_exists') {
     return new AuthServiceError('Unable to create an account with those details.', 'email_in_use');
   }
+  if (code === 'email_address_not_authorized') {
+    return new AuthServiceError(
+      "We couldn't send an email to that address right now. Try again later.",
+      'email_not_authorized'
+    );
+  }
   if (code === 'weak_password') {
     return new AuthServiceError('Choose a stronger password and try again.', 'weak_password');
+  }
+  if (code === 'same_password') {
+    return new AuthServiceError(
+      'Choose a password that is different from your current one.',
+      'same_password'
+    );
   }
   if (code.includes('rate_limit') || message.includes('rate limit')) {
     return new AuthServiceError('Too many requests. Wait a moment and try again.', 'rate_limited');
   }
-  if (code === 'otp_expired' || code === 'pkce_verifier_not_found' || code === 'flow_state_expired') {
-    return new AuthServiceError('This authentication link is invalid or has expired.', 'invalid_link');
+  if (
+    code === 'otp_expired' ||
+    code === 'otp_disabled' ||
+    message.includes('token has expired') ||
+    message.includes('invalid token')
+  ) {
+    return new AuthServiceError(
+      'That code is wrong or has expired. Check it or request a new one.',
+      'invalid_code'
+    );
   }
-  if (code === 'session_not_found') {
-    return new AuthServiceError('This session is no longer valid. Request a new link.', 'session_missing');
+  if (code === 'session_not_found' || code === 'session_expired') {
+    return new AuthServiceError('Your session has ended. Start again.', 'session_missing');
   }
   if (message.includes('network') || message.includes('fetch')) {
     return new AuthServiceError('Unable to connect. Check your network and try again.', 'network_error');
@@ -58,30 +84,28 @@ function mapAuthError(error: AuthError | Error | null, fallback: string): AuthSe
   return new AuthServiceError(fallback);
 }
 
-function getVerificationRedirectUrl() {
-  return Linking.createURL('/verify-email');
-}
+async function verifyEmailCode(
+  email: string,
+  token: string,
+  type: 'email' | 'recovery',
+  fallback: string
+) {
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type,
+  });
 
-function getRecoveryRedirectUrl() {
-  return Linking.createURL('/reset-password');
-}
-
-function getUrlParams(url: string) {
-  const parsedUrl = new URL(url);
-  const params = new URLSearchParams(parsedUrl.search);
-  const fragment = parsedUrl.hash.startsWith('#') ? parsedUrl.hash.slice(1) : parsedUrl.hash;
-
-  for (const [key, value] of new URLSearchParams(fragment)) {
-    if (!params.has(key)) params.set(key, value);
+  if (error) throw mapAuthError(error, fallback);
+  if (!data.session) {
+    throw new AuthServiceError(
+      'That code is wrong or has expired. Check it or request a new one.',
+      'invalid_code'
+    );
   }
 
-  return params;
+  return data.session;
 }
-
-export type AuthCallbackResult = {
-  session: Session;
-  kind: 'recovery' | 'verification';
-};
 
 export const authService = {
   async getSession() {
@@ -115,13 +139,11 @@ export const authService = {
     return data;
   },
 
+  /** Creates the account. Supabase emails a 6-digit code that `verifySignUpCode` checks. */
   async signUp(email: string, password: string) {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: {
-        emailRedirectTo: getVerificationRedirectUrl(),
-      },
     });
 
     if (error) throw mapAuthError(error, 'Unable to create the account. Try again.');
@@ -132,104 +154,38 @@ export const authService = {
     };
   },
 
+  async verifySignUpCode(email: string, token: string) {
+    return verifyEmailCode(email, token, 'email', 'Unable to verify the code. Try again.');
+  },
+
+  async resendSignUpCode(email: string) {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+    });
+
+    if (error) throw mapAuthError(error, 'Unable to send a new code. Try again.');
+  },
+
   async signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) throw mapAuthError(error, 'Unable to sign out. Try again.');
   },
 
+  /** Emails a 6-digit recovery code if the account exists. Never reveals whether it does. */
   async requestPasswordReset(email: string) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: getRecoveryRedirectUrl(),
-    });
-
-    if (error) throw mapAuthError(error, 'Unable to send the reset email. Try again.');
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    if (error) throw mapAuthError(error, 'Unable to send the code. Try again.');
   },
 
-  async resendVerification(email: string) {
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: email.trim(),
-      options: {
-        emailRedirectTo: getVerificationRedirectUrl(),
-      },
-    });
-
-    if (error) throw mapAuthError(error, 'Unable to resend the verification email.');
+  async verifyRecoveryCode(email: string, token: string) {
+    return verifyEmailCode(email, token, 'recovery', 'Unable to verify the code. Try again.');
   },
 
   async updatePassword(password: string) {
     const { data, error } = await supabase.auth.updateUser({ password });
-    if (error) throw mapAuthError(error, 'Unable to update the password. Request a new link.');
+    if (error) throw mapAuthError(error, 'Unable to update the password. Try again.');
     return data;
-  },
-
-  isAuthCallbackUrl(url: string) {
-    try {
-      const params = getUrlParams(url);
-      return (
-        params.has('code') ||
-        params.has('access_token') ||
-        params.has('error') ||
-        params.has('error_code')
-      );
-    } catch {
-      return false;
-    }
-  },
-
-  async handleAuthCallback(url: string): Promise<AuthCallbackResult> {
-    try {
-      const params = getUrlParams(url);
-      const callbackError = params.get('error_description') ?? params.get('error');
-
-      if (callbackError) {
-        throw new AuthServiceError('This authentication link is invalid or has expired.', 'invalid_link');
-      }
-
-      const type = params.get('type');
-      const code = params.get('code');
-      let session: Session | null = null;
-      let redirectType: string | null = type;
-
-      if (code) {
-        const flowId = params.get('sb_flow_id') ?? undefined;
-        const { data, error } = await supabase.auth.exchangeCodeForSession(
-          code,
-          flowId ? { flowId } : undefined
-        );
-
-        if (error) throw error;
-        session = data.session;
-        redirectType =
-          (data as typeof data & { redirectType?: string | null }).redirectType ?? redirectType;
-      } else {
-        const accessToken = params.get('access_token');
-        const refreshToken = params.get('refresh_token');
-
-        if (!accessToken || !refreshToken) {
-          throw new AuthServiceError('This authentication link is invalid.', 'invalid_link');
-        }
-
-        const { data, error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-
-        if (error) throw error;
-        session = data.session;
-      }
-
-      if (!session) {
-        throw new AuthServiceError('This authentication link did not create a valid session.', 'invalid_link');
-      }
-
-      return {
-        session,
-        kind: redirectType === 'recovery' ? 'recovery' : 'verification',
-      };
-    } catch (error) {
-      throw mapAuthError(error as Error, 'Unable to use this authentication link.');
-    }
   },
 
   mapError(error: unknown, fallback: string) {

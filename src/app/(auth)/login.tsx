@@ -35,7 +35,10 @@ export default function LoginScreen() {
       await signIn.mutateAsync(values);
     } catch (error) {
       if (error instanceof AuthServiceError && error.code === 'email_not_confirmed') {
-        router.push({ pathname: '/verify-email', params: { email: values.email.trim() } });
+        router.push({
+          pathname: '/verify-code',
+          params: { email: values.email.trim(), type: 'signup' },
+        });
         return;
       }
 
