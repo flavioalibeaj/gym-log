@@ -1,7 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { Dashboard } from '@/features/dashboard/components/Dashboard';
-import { WorkoutPlaceholder } from '@/features/dashboard/components/WorkoutPlaceholder';
 import {
   createWrapper,
   mockDashboardApi,
@@ -10,12 +9,19 @@ import {
   testLastSession,
   testProgram,
 } from '@/features/dashboard/test-utils';
+import { endWorkout, toggleSetComplete } from '@/features/workout/session';
+import { resetWorkoutStore, testWorkout } from '@/features/workout/test-utils';
 
 const mockPush = jest.fn();
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
+}));
+jest.mock('@/features/workout/rest-notifications', () => ({
+  prepareRestNotifications: jest.fn(async () => false),
+  scheduleRestEnd: jest.fn(async () => null),
+  cancelRestEnd: jest.fn(async () => {}),
 }));
 
 // The test program starts Monday 7 Dec 2026: Push A on Mondays, Pull A on Tuesdays.
@@ -25,6 +31,7 @@ const WED = '2026-12-09';
 beforeEach(() => {
   jest.restoreAllMocks();
   mockPush.mockReset();
+  resetWorkoutStore();
 });
 
 async function renderDashboard(today: string) {
@@ -165,19 +172,51 @@ describe('Dashboard', () => {
   });
 });
 
-describe('WorkoutPlaceholder', () => {
-  it('shows the day to log and closes', async () => {
+describe('Dashboard with workouts on this phone', () => {
+  it('shows a Resume / Discard banner for the workout in progress', async () => {
+    const alert = spyOnAlert();
+    resetWorkoutStore([testWorkout()]);
     mockDashboardApi();
-    const onClose = jest.fn();
-    await render(<WorkoutPlaceholder dayId="day-a" week={4} onClose={onClose} />, {
-      wrapper: createWrapper(),
-    });
+    await renderDashboard(MON);
 
-    expect(await screen.findByText('Push A')).toBeOnTheScreen();
-    expect(screen.getByText('Week 4')).toBeOnTheScreen();
-    // Cable Chest Fly gets its 4th set from week 4.
-    expect(screen.getByText('4 × 12–15')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Close workout' }));
-    expect(onClose).toHaveBeenCalled();
+    expect(await screen.findByText('Workout in progress')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Resume Push A' }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/workout/[id]', params: { id: 'workout-1' } });
+    // The today card resumes too, instead of starting another workout.
+    expect(screen.getByRole('button', { name: 'Resume workout Push A' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start workout Push A' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard Push A' }));
+    await act(async () => pressAlertButton(alert, 'Discard'));
+    expect(screen.queryByText('Workout in progress')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Start workout Push A' })).toBeOnTheScreen();
+  });
+
+  it('counts a completed workout that has not synced yet', async () => {
+    let workout = testWorkout({ startedAt: '2026-12-07T08:00:00.000Z' });
+    workout = toggleSetComplete(workout, 'id-1', 'id-2', '2026-12-07T08:10:00.000Z');
+    workout = endWorkout(workout, '2026-12-07T09:00:00.000Z');
+    resetWorkoutStore([workout]);
+    mockDashboardApi();
+    await renderDashboard(MON);
+
+    // Push A is done today, the last session is the local one, and the count shows.
+    expect(await screen.findByText('Done')).toBeOnTheScreen();
+    expect(screen.getByText('Today · 1 h 00 min · 1 set')).toBeOnTheScreen();
+    expect(screen.getByText('1 workout not synced')).toBeOnTheScreen();
+  });
+
+  it('warns before signing out with workouts that have not synced', async () => {
+    const alert = spyOnAlert();
+    resetWorkoutStore([endWorkout(testWorkout(), '2026-12-07T18:00:00.000Z')]);
+    mockDashboardApi();
+    await renderDashboard(MON);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(alert).toHaveBeenCalledWith(
+      'Sign out?',
+      '1 workout not synced yet. It stays on this phone and continues when you sign in again.',
+      expect.any(Array)
+    );
   });
 });
