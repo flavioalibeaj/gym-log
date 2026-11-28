@@ -34,6 +34,11 @@ const STATUS_LABELS: Record<ProgramStatus, string> = {
   completed: 'Completed',
 };
 
+function startVerb(program: Program, today: string) {
+  if (program.status !== 'active') return 'last started';
+  return program.start_date && program.start_date > today ? 'starts' : 'started';
+}
+
 type ProgramViewProps = {
   program: Program;
   /** Header content above the program, e.g. a screen title. */
@@ -47,7 +52,7 @@ export function ProgramView({ program, header }: ProgramViewProps) {
 
   const summary = [
     weeksLabel(program.total_weeks),
-    program.start_date ? `${isActive ? 'started' : 'last started'} ${formatDate(program.start_date)}` : null,
+    program.start_date ? `${startVerb(program, toIsoDate(new Date()))} ${formatDate(program.start_date)}` : null,
     SCHEDULE_MODE_LABELS[program.schedule_mode],
   ]
     .filter(Boolean)
