@@ -611,6 +611,10 @@ export type Database = {
         Args: { p_program_id: string; p_start_date?: string }
         Returns: undefined
       }
+      custom_exercise_in_use: {
+        Args: { p_exercise_id: string }
+        Returns: boolean
+      }
       delete_custom_exercise: {
         Args: { p_exercise_id: string }
         Returns: string
