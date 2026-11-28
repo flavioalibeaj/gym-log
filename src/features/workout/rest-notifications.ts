@@ -1,14 +1,16 @@
 import {
   AndroidImportance,
   cancelScheduledNotificationAsync,
+  getExactAlarmPermissionsAsync,
   getPermissionsAsync,
+  requestExactAlarmPermissionsAsync,
   requestPermissionsAsync,
   SchedulableTriggerInputTypes,
   scheduleNotificationAsync,
   setNotificationChannelAsync,
   setNotificationHandler,
 } from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import type { Profile } from '@/features/profile/api';
 
@@ -59,16 +61,48 @@ export function prepareRestNotifications() {
       }
 
       const current = await getPermissionsAsync();
-      if (current.granted) return true;
-      if (!current.canAskAgain) return false;
-      const requested = await requestPermissionsAsync();
-      return requested.granted;
+      let granted = current.granted;
+      if (!granted && current.canAskAgain) granted = (await requestPermissionsAsync()).granted;
+      if (granted) void ensureExactAlarms();
+      return granted;
     } catch (error) {
       if (__DEV__) console.warn('[workout] Notifications are unavailable', error);
       return false;
     }
   })();
   return setUp;
+}
+
+const EXACT_ALARM_ASKED_KEY = 'gymlog:exact-alarm-asked';
+
+function storage() {
+  return typeof globalThis.localStorage === 'undefined' ? null : globalThis.localStorage;
+}
+
+/**
+ * Android 12+: without exact alarms the notification can arrive minutes late.
+ * The app declares USE_EXACT_ALARM (granted automatically on Android 13+) and
+ * SCHEDULE_EXACT_ALARM (on by default on Android 12). If the user has turned
+ * it off anyway, explain once and open the system setting.
+ */
+async function ensureExactAlarms() {
+  if (Platform.OS !== 'android') return;
+  try {
+    const exact = await getExactAlarmPermissionsAsync();
+    if (exact.granted || !exact.canAskAgain) return;
+    if (storage()?.getItem(EXACT_ALARM_ASKED_KEY)) return;
+    storage()?.setItem(EXACT_ALARM_ASKED_KEY, '1');
+    Alert.alert(
+      'Allow exact alarms?',
+      'Then the rest timer notification arrives right on time. Without it, Android may deliver it a little late.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open settings', onPress: () => void requestExactAlarmPermissionsAsync().catch(() => {}) },
+      ]
+    );
+  } catch (error) {
+    if (__DEV__) console.warn('[workout] Unable to check exact alarms', error);
+  }
 }
 
 /** Schedules the "rest is over" notification. Returns its id, or null without permission. */
@@ -87,6 +121,10 @@ export async function scheduleRestEnd(endsAt: string, alert: TimerAlert): Promis
         type: SchedulableTriggerInputTypes.DATE,
         date: new Date(endsAt),
         channelId: channel.id,
+        // Android: an alarm-clock alarm, which the system and battery savers never delay.
+        // Falls back to best effort without the exact-alarm permission. Ignored on iOS,
+        // where scheduled local notifications are delivered on time anyway.
+        delivery: 'alarmClock',
       },
     });
   } catch (error) {
