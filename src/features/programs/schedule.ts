@@ -59,6 +59,15 @@ export function addDays(iso: string, days: number) {
   return toIsoDate(date);
 }
 
+/** Whole calendar days from `from` to `to` (negative if `to` is earlier). DST-safe. */
+export function daysBetween(from: string, to: string) {
+  const utc = (iso: string) => {
+    const [year, month, day] = iso.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
 /** The next Monday after `today` (a week later if today is Monday). */
 export function nextMonday(today: string) {
   const weekday = parseIsoDate(today).getDay();
@@ -99,6 +108,18 @@ export function setsRepsLabel(sets: number, repMin: number, repMax: number) {
 /** "90s", like the spec and the gym whiteboard. */
 export function restLabel(seconds: number) {
   return `${seconds}s`;
+}
+
+/**
+ * Planned sets in a program week: the last progression step that has started,
+ * or the exercise's own sets before the first step.
+ */
+export function setsForWeek(
+  slot: { sets: number; setProgression: readonly { from_week: number; sets: number }[] | null },
+  week: number
+) {
+  const step = slot.setProgression?.findLast((s) => s.from_week <= week);
+  return step?.sets ?? slot.sets;
 }
 
 /** "Weeks 1–3: 3 sets · weeks 4+: 4 sets". */
