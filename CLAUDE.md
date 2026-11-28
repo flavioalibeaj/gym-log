@@ -18,42 +18,70 @@ Read this file before writing any code. Follow these rules unless the user expli
 - Type check: `npx tsc --noEmit`
 - Lint: `npx expo lint`
 - Test: `npm test` (jest-expo + React Native Testing Library)
-- Regenerate DB types: `npx supabase gen types typescript --project-id <id> > src/types/database.ts`
 - Health check after dependency changes: `npx expo-doctor`
 
-Run type check and lint before saying a task is done.
+Supabase CLI (v3, already linked to the project). It targets the **local** stack by default, so pass `--remote` to act on the linked project:
+
+- Local stack (needs Docker Desktop running): `npx supabase start` / `npx supabase stop`
+- Apply all migrations locally from scratch: `npx supabase db reset`
+- Database tests (pgTAP, `supabase/tests/`): `npx supabase test db`
+- Database lint: `npx supabase db lint --level warning` (add `--remote` for the linked project)
+- Push migrations to the linked project: `npx supabase db push --remote` (production, so confirm first)
+- Regenerate DB types (run from Bash, not PowerShell, so the file isn't written as UTF-16): `npx supabase gen types typescript --remote --schema public > src/types/database.types.ts`
+
+Run type check and lint before saying a task is done. After schema changes, also run `npx supabase db reset` and `npx supabase test db`.
 
 ## Folder structure
 
 ```
-app/                    Expo Router routes only (screens + layouts). Keep thin.
-  (auth)/               Unauthenticated routes
-  (app)/                Authenticated routes
 src/
-  components/           Reusable UI components
-  features/<feature>/   Feature code: api.ts, queries.ts, schemas.ts, components/
+  app/                    Expo Router routes only (screens + layouts). Keep thin.
+    _layout.tsx           Root layout: providers, global.css import, route protection
+    (auth)/               Unauthenticated routes
+    (tabs)/               Authenticated routes (tab navigator)
+  components/             Reusable components
+    ui/                   Base UI primitives (button, card, input, text, ...)
+  features/<feature>/     Feature code: api.ts, queries.ts, schemas.ts,
+                          components/, hooks/, providers/, __tests__/, test-utils.tsx
   lib/
-    supabase.ts         The single Supabase client
-    queryClient.ts      The single QueryClient
-  hooks/                Shared hooks
-  types/database.ts     Generated Supabase types (never edit by hand)
+    supabase.ts           The single Supabase client
+    queryClient.ts        The single QueryClient
+    utils.ts              cn() helper
+    theme.ts              Navigation theme
+  hooks/                  Shared hooks
+  constants/              Shared constants
+  types/database.types.ts Generated Supabase types (never edit by hand)
+  global.css              Tailwind directives + CSS variables for theme tokens
+supabase/
+  migrations/             Schema migrations (the only way to change the schema)
+  tests/                  pgTAP database tests
 ```
 
-- Route files in `app/` render screens and wire things together. Business logic, data fetching, and validation live in `src/features/`.
-- Use the `@/` path alias for imports from `src/`.
+- Route files in `src/app/` render screens and wire things together. Business logic, data fetching, and validation live in `src/features/`.
+- Use the `@/` path alias for imports from `src/` (and `@/assets/*` for `assets/`).
 
 ## Supabase
 
-- Create **one** client in `src/lib/supabase.ts`, typed with the generated `Database` type: `createClient<Database>(url, anonKey, {...})`.
-- Read config from `process.env.EXPO_PUBLIC_SUPABASE_URL` and `process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-- **Never** put the service role key or any secret in the app. Anything in `EXPO_PUBLIC_*` ships to users. Secret operations go in Supabase Edge Functions.
-- Auth config: `persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false`, with AsyncStorage (or a SecureStore-backed adapter for encrypted storage) as `storage`.
-- Register an `AppState` listener that calls `supabase.auth.startAutoRefresh()` when the app is active and `stopAutoRefresh()` when it is backgrounded.
+- Create **one** client in `src/lib/supabase.ts`, typed with the generated `Database` type from `@/types/database.types`: `createClient<Database>(url, publishableKey, {...})`.
+- Read config from `process.env.EXPO_PUBLIC_SUPABASE_URL` and `process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`).
+- **Never** put the service role key, secret key or any other secret in the app. Anything in `EXPO_PUBLIC_*` ships to users. Secret operations go in Supabase Edge Functions.
+- Auth config: `persistSession: true`, `autoRefreshToken: true`, `detectSessionInUrl: false`, `flowType: 'pkce'`, with `expo-sqlite`'s localStorage (`import 'expo-sqlite/localStorage/install'`, then `globalThis.localStorage`) as `storage`.
+- An `AppState` listener in `src/features/auth/providers/AuthProvider.tsx` calls `authService.startAutoRefresh()` when the app is active and `stopAutoRefresh()` when it is backgrounded. Don't add a second one.
 - Rely on **Row Level Security** for authorization. Every new table must have RLS enabled with policies. Never assume client-side checks protect data.
 - Always handle the `{ data, error }` result: if `error` exists, **throw it** so TanStack Query can catch it. Never silently ignore errors.
 - Select only the columns you need. Avoid `select('*')` in production code.
-- Schema changes go through migrations in `supabase/migrations/`. Regenerate types after every schema change.
+- Schema changes go through **new** migrations in `supabase/migrations/`. Never edit a migration that has already been pushed. Regenerate types after every schema change.
 - Components never call `supabase` directly. All calls go through functions in `src/features/<feature>/api.ts`.
+
+### Database conventions (follow the existing migrations)
+
+- Policies are `to authenticated` and use `(select auth.uid())`. `anon` has no table access: revoke it on new tables, and revoke `truncate` from `authenticated`.
+- Ownership patterns: user-owned tables have `user_id ... default auth.uid() references auth.users on delete cascade`. Shared + owned tables use `user_id is null` for premade rows. Child tables check ownership through their parent row with `exists (...)`.
+- Write policies that reference an exercise also check `private.can_use_exercise(...)`, so users can't point at another user's custom exercise.
+- Helper functions go in the `private` schema (not exposed by the API). RPCs in `public` are `security invoker` with `set search_path = ''`, and execute is granted to `authenticated` only.
+- Use Postgres enums for fixed value sets, so generated types are string unions.
+- FKs to `exercises` are `deferrable initially deferred` (NO ACTION): history blocks hard deletes, but account deletion still cascades.
+- Add pgTAP tests in `supabase/tests/` for new tables, policies and RPCs.
 
 ## TanStack Query
 
@@ -76,7 +104,7 @@ src/
   - `focusManager` wired to `AppState` so queries refetch when the app returns to the foreground.
   - `onlineManager` wired to network state (`expo-network` or `@react-native-community/netinfo`).
   - Set a sensible default `staleTime` (e.g. 30–60s) instead of `0` everywhere.
-- Clear the query cache (`queryClient.clear()`) on sign-out.
+- Clear the query cache (`queryClient.clear()`) on sign-out (done in `AuthProvider`).
 - Always render loading, error, and empty states. Use `isPending` / `isError` (v5 naming).
 
 ## Forms: React Hook Form + Zod
@@ -92,11 +120,11 @@ src/
 ## Styling: NativeWind + Tailwind CSS
 
 - Style everything with Tailwind classes via `className`. Don't use `StyleSheet.create` or inline `style` objects, except for values Tailwind can't express (e.g. dynamic values from animations or measured layout).
-- Check the installed NativeWind version before writing config: NativeWind v4 pairs with Tailwind CSS v3 (`tailwind.config.js`), NativeWind v5 pairs with Tailwind CSS v4 (CSS-first config in `global.css`). Follow the setup that matches; don't mix them.
-- Required setup (don't remove): `global.css` with the Tailwind directives, imported once in the root `app/_layout.tsx`; `withNativeWind` in `metro.config.js`; the NativeWind preset/plugin in the Tailwind and Babel config; `nativewind-env.d.ts` for `className` types.
-- Make sure the Tailwind `content` paths include `app/**/*` and `src/**/*`, or classes won't be generated.
-- Define colors, spacing, fonts, and radii as **theme tokens** in the Tailwind config (e.g. `bg-primary`, `text-muted`). Don't hard-code hex values or use arbitrary values like `bg-[#3b82f6]` when a token exists or should exist.
-- Support dark mode with `dark:` variants, using NativeWind's `useColorScheme` when logic needs the current scheme.
+- The project uses **NativeWind v4 + Tailwind CSS v3**, configured in `tailwind.config.js`. Don't add NativeWind v5 / Tailwind v4 CSS-first config.
+- Required setup (don't remove): `src/global.css` with the Tailwind directives, imported once in `src/app/_layout.tsx`; `withNativeWind(config, { input: './src/global.css' })` in `metro.config.js`; the NativeWind preset in `tailwind.config.js` and `jsxImportSource: 'nativewind'` + `nativewind/babel` in `babel.config.js`; `nativewind-env.d.ts` for `className` types.
+- The Tailwind `content` path is `./src/**/*.{js,jsx,ts,tsx}`, which covers routes too. Keep all styled code under `src/`, or classes won't be generated.
+- Colors are **theme tokens** (`bg-background`, `text-foreground`, `bg-primary`, `text-muted-foreground`, ...) backed by CSS variables in `src/global.css` and mapped in `tailwind.config.js`. Add new tokens there. Don't hard-code hex values or use arbitrary values like `bg-[#3b82f6]` when a token exists or should exist.
+- Dark mode uses `darkMode: 'class'` with `dark:` variants. Use the `useColorScheme` hook from `@/hooks/use-color-scheme` when logic needs the current scheme.
 - Combine conditional classes with a `cn()` helper (`clsx` + `tailwind-merge`) in `src/lib/utils.ts`. Don't build class strings with template-literal concatenation of fragments, since Tailwind can't detect dynamically constructed class names. Always write full class names (`bg-red-500`, not `` `bg-${color}-500` ``).
 - Reusable components accept a `className` prop and merge it with `cn()` so callers can extend styles.
 - For component variants (size, intent), use a variant map or `class-variance-authority` rather than long ternary chains.
@@ -105,14 +133,14 @@ src/
 
 ## React Native & UI
 
-- Functional components and hooks only. Named exports.
+- Functional components and hooks only. Named exports, except route files in `src/app/`, which must `export default` their screen or layout (Expo Router requires it).
 - Use `FlatList` / `FlashList` for lists, never `.map()` inside a `ScrollView` for long or unbounded data. Provide `keyExtractor`.
 - Respect safe areas (`react-native-safe-area-context`) and handle the keyboard on form screens (`KeyboardAvoidingView` or a keyboard-aware scroll view).
 - Use `expo-image` for images.
 - Accessibility: add `accessibilityLabel` / `accessibilityRole` to interactive elements; keep touch targets at least 44×44.
 - Test on both iOS and Android. Use `Platform.select` only when behavior must actually differ.
 - Avoid inline anonymous objects/functions in hot list items; memoize only when there's a measured need.
-- Protect authenticated routes in the `(app)/_layout.tsx` by redirecting when there's no session.
+- Authenticated routes are protected in the root `src/app/_layout.tsx` with `Stack.Protected` guards driven by `useAuth()`. New authenticated route groups go inside the guarded group, not behind their own redirect logic.
 
 ## Error handling & security
 
@@ -124,8 +152,9 @@ src/
 ## Testing
 
 - Test hooks and components with React Native Testing Library. Query by role/text, not test IDs, where possible.
-- Mock the Supabase API layer (`api.ts`), not TanStack Query.
-- Wrap tests in a fresh `QueryClient` with `retry: false`.
+- Mock the Supabase API layer (`api.ts`, e.g. `jest.spyOn(authService, ...)`), not TanStack Query. Stub the client itself with `jest.mock('@/lib/supabase', () => ({ supabase: {} }))`.
+- Wrap tests in a fresh `QueryClient` with `retry: false`. Use the feature's `test-utils.tsx` helpers (`createTestQueryClient`, `createWrapper`) where they exist.
+- Test files live in `src/features/<feature>/__tests__/`. Database behavior is tested with pgTAP in `supabase/tests/`.
 - Add or update tests for every behavior change.
 
 ## Workflow
@@ -138,7 +167,8 @@ src/
 
 ## Don't
 
-- Don't edit `src/types/database.ts` by hand.
+- Don't edit `src/types/database.types.ts` by hand.
+- Don't edit migrations that have already been pushed to the remote project.
 - Don't use `useEffect` for data fetching.
 - Don't call `supabase` directly in components.
 - Don't use `any` or `// @ts-ignore` (use `// @ts-expect-error` with a reason if truly unavoidable).
