@@ -251,7 +251,9 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - **Before `start_date`:** "Starts <date> · N weeks" plus the first workout. **After the last week** (week > `total_weeks`, both modes): the end-of-program card offers **Extend** (+1 / +2 / +4), **Finish** (marks it completed; it then appears under Saved copies) and **Start a new program** (choose a split).
   - **Last session:** the newest completed workout from any program: date (Today / Yesterday / date), day name, duration and the number of completed sets.
   - Planned sets shown on the dashboard follow the set progression for the current week.
-  - Until phase 6, **Start workout** / **Do it now** open a placeholder `workout/[id]` screen (`id=new&dayId=…&week=…`) that shows the day and saves nothing, and **Resume** never shows (`useInProgressWorkout` returns null until SQLite arrives).
+  - **Start workout** / **Do it now** open `workout/new?dayId=…&week=…`, which creates the workout on the device and replaces itself with `workout/<id>`. While a workout is in progress, the today card says **Resume workout** and a **Resume / Discard** banner sits at the top (phase 6).
+  - Completed workouts still on the device (not synced yet) count everywhere on the dashboard: done days, next in sequence and last session (`src/features/dashboard/local.ts`).
+  - The offline indicator and the unsynced-workouts count sit under the date. Signing out with unsynced or in-progress workouts asks first; they stay on the phone for that account.
   - **Sign out** stays at the bottom of the dashboard until Settings (phase 8).
 
 ### 3.8 Active workout (most important screen)
@@ -301,6 +303,17 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - On app open, if a workout is in progress, a **Resume / Discard** banner is shown.
   - If a workout has been open for more than 4 hours, ask whether the user forgot to end it, and let them set the end time.
 - Keep the screen on during a workout, if enabled in Settings.
+- **Rules (decided in phase 6, `src/features/workout/session.ts`):**
+  - One workout in progress per device. Starting another opens the one in progress.
+  - Set rows start from last time per row (row 1 from set 1, and so on; extra rows copy the last set). Only weight, reps, duration and distance are copied: no markers, RIR, set type or note. Added rows copy the row above.
+  - "f" needs at least one rep; setting reps below 1 turns it off. Typed markers only ever switch the toggles on.
+  - Un-ticking a set is allowed. Ticking a set of a skipped exercise un-skips it.
+  - Rest uses the exercise's rest time. A new completed set replaces a running rest. ±15s changes the end time; a rest that's over is cleared.
+  - **Swap:** sets, rep range and rest stay; the rows are pre-filled from the new exercise's last time, and logged sets of the old exercise are removed (the confirmation says so). Swapping back to the planned exercise clears `swapped_from_exercise_id`. **Make permanent** also calls the program swap; if that fails (e.g. offline), today's swap stays and the screen says the program didn't change.
+  - **End:** only completed sets are saved. An exercise without a completed set is saved as skipped. The summary's numbers follow the same rule.
+  - **Forgot to end:** after 4 hours, a card offers *End at last set (time)*, *End now* or *I'm still going*. No date picker.
+  - **Minimize** leaves the workout running; the dashboard resumes it.
+  - Rest notifications are scheduled for the end time on a per-alert-setting Android channel (sound / vibration / both). Without the exact-alarm permission, Android may deliver them a little late; the in-app timer is always exact.
 
 ### 3.9 History
 
@@ -314,11 +327,13 @@ Starting a split creates a **program**: the user's own copy that can be changed 
 ### 3.10 Offline & sync
 
 - **Active workout:**
-  - Stored in local SQLite (`expo-sqlite`, already installed).
+  - Stored in local SQLite (`expo-sqlite`): table `local_workouts` in `gymlog.db`, one row per workout with the whole workout as JSON, written on every change and validated with Zod when read. Rows are scoped by user id.
   - All IDs are UUIDs generated on the device, so retries never create duplicates (upsert by id).
-  - Synced to Supabase when the workout ends and whenever a connection is available.
-  - A sync queue retries failed uploads.
+  - **Only finished workouts are uploaded** (decided in phase 6). The workout in progress stays on the device; discarded workouts never reach the server.
+  - A sync queue (`src/features/workout/sync.ts`) uploads completed workouts with the `sync_workout` RPC, oldest first: on sign-in / app start, when the connection comes back, when the app returns to the foreground, after ending a workout, and from **Sync now**. Network errors keep the workout queued silently; a workout the server refuses keeps its error ("couldn't sync") and is retried on every run. Synced rows are removed on the next app start.
 - **Everything else:** read through TanStack Query, with the cache persisted on the device so the app opens and shows the program, exercises and history offline.
+  - Phase 6: `PersistQueryClientProvider` with the sync storage persister on expo-sqlite's localStorage (key `gymlog:query-cache`), `maxAge` and `gcTime` 7 days, the app version as buster. Sign-out clears it with the query cache.
+  - While online, the app prefetches what an offline workout needs: profile settings, exercises, muscle groups, all exercise notes, the active program and its "last time" sets. A program must have been loaded online once before a workout can start offline.
 - **Offline changes:** program edits and notes made offline are queued as mutations and sent when back online. If this is too complex for v1, those screens show "You're offline", and only workout logging works offline.
   - **v1 decision (phase 4):** program and split edits aren't queued. A failed save shows "You're offline. Check your connection and try again." Reading uses the query cache.
 - Show a small offline indicator and an unsynced-workouts count.
@@ -335,7 +350,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   exercises   Library, exercise detail (notes, history, chart), new exercise
   history     Workouts list, workout detail, programs list
   settings    Settings, account, delete account, about
-workout/[id]  Active workout (full screen, outside tabs; a placeholder until phase 6)
+workout/[id]  Active workout (full screen, outside tabs). id=new&dayId&week starts one.
 ```
 
 ## 5. Database (Supabase / Postgres)
@@ -414,6 +429,8 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 - `recent_exercises(limit)`: `(exercise_id, last_used_at)` from the caller's completed workouts (`done` exercises only), newest first.
 - `reorder_program_days(program_id, ids[])`, `reorder_program_exercises(program_day_id, ids[])`, `reorder_template_days(template_id, ids[])`, `reorder_template_exercises(template_day_id, ids[])`: set positions to the array order in one transaction. The array must list every child exactly once (22023). Templates: own only. Added in phase 4 (`20261201120000_program_editing.sql`).
 - `set_program_schedule(program_id, schedule_mode, weekdays[])`: one weekday (or null) per day in position order, validated like `start_program`. Added in phase 4.
+- `sync_workout(workout jsonb)`: inserts one **completed** workout with its exercises and sets in one transaction. Does nothing if the id already exists, so retries are safe. `program_id` / `program_day_id` that the caller can no longer see (deleted, reverted, or a day of another program) become null. Added in phase 6 (`20261203120000_workout_sync.sql`).
+- `program_last_sets(program_id)`: for every exercise done in the program, the completed sets of its most recent completed session there (`done` exercises only). Feeds "Last time". Added in phase 6.
 
 `programs` has separate insert / update / delete policies; the delete policy only allows `status <> 'active'` (phase 4).
 
