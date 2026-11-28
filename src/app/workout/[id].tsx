@@ -1,19 +1,27 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { WorkoutPlaceholder } from '@/features/dashboard/components/WorkoutPlaceholder';
+import { NotFoundView } from '@/features/programs/components/StateViews';
+import { ActiveWorkout } from '@/features/workout/components/ActiveWorkout';
+import { StartWorkout } from '@/features/workout/components/StartWorkout';
+import { workoutParamsSchema } from '@/features/workout/schemas';
 
-/** Active workout (full screen, outside the tabs). Logging arrives in phase 6. */
+/**
+ * Active workout (full screen, outside the tabs).
+ * `id=new&dayId=…&week=…` starts one; any other id opens a workout on the device.
+ */
 export default function WorkoutScreen() {
-  const { dayId, week } = useLocalSearchParams<{ id: string; dayId?: string; week?: string }>();
+  const params = workoutParamsSchema.safeParse(useLocalSearchParams());
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <WorkoutPlaceholder
-        dayId={dayId ?? null}
-        week={Number(week) || 1}
-        onClose={() => router.back()}
-      />
+      {!params.success ? (
+        <NotFoundView message="This workout doesn’t exist." />
+      ) : 'dayId' in params.data ? (
+        <StartWorkout dayId={params.data.dayId} week={params.data.week} />
+      ) : (
+        <ActiveWorkout workoutId={params.data.id} />
+      )}
     </SafeAreaView>
   );
 }
