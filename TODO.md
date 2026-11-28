@@ -4,10 +4,77 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 
 ---
 
+## [ ] Switch the Supabase auth emails to 6-digit codes
+
+**Status:** Not blocked. Doesn't need Gmail or SMTP, so it can be done right away.
+**Needed before:** Registering or resetting a password on the real (remote) project. Until this is done, Supabase sends the old "click the link" email, and the app (since phase 1) only accepts codes.
+
+### Why this is needed
+
+- The app asks for a **6-digit code**. The email templates live in the Supabase dashboard, not in the repo, so they have to be changed by hand.
+- `supabase/templates/` only changes the **local** stack (`npx supabase start`), not the real project.
+
+### Steps
+
+**1. Open the templates**
+- Go to https://supabase.com/dashboard → open the Gym Log project.
+- Left menu → **Authentication** → **Emails** → **Templates** tab.
+
+**2. Edit "Confirm signup"**
+- Click **Confirm signup**.
+- **Subject:** `Your Gym Log code`
+- **Message body:** delete everything (including `{{ .ConfirmationURL }}`) and paste:
+  ```html
+  <h2>Confirm your email</h2>
+  <p>Your Gym Log code is:</p>
+  <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+  <p>Enter it in the app to finish creating your account. It expires in 1 hour.</p>
+  <p>If you didn't sign up for Gym Log, you can ignore this email.</p>
+  ```
+- Click **Save**.
+
+**3. Edit "Reset password"**
+- Click **Reset password** (sometimes called "Reset Password" or "Recovery").
+- **Subject:** `Your Gym Log password reset code`
+- **Message body:** delete everything and paste:
+  ```html
+  <h2>Reset your password</h2>
+  <p>Your Gym Log password reset code is:</p>
+  <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+  <p>Enter it in the app to choose a new password. It expires in 1 hour.</p>
+  <p>If you didn't ask to reset your password, you can ignore this email.</p>
+  ```
+- Click **Save**.
+
+**4. Check the email settings**
+- Left menu → **Authentication** → **Sign In / Providers** → click **Email**.
+- **Confirm email** is ON (otherwise sign-up logs in straight away and no code is sent).
+- **Email OTP length** is **6**. The app only accepts 6 digits.
+- **Email OTP expiration** is **3600** seconds (1 hour), which the email text promises.
+- If there's a **Minimum interval per user** / **between emails** setting, set it to **60** seconds, to match the app's resend cooldown.
+- Click **Save**.
+- Setting names move around in the dashboard. If one isn't where described, search the Authentication pages for it, or skip it and note which one.
+
+**5. Test it (with your own email)**
+- In the app, register or press **Resend code** on the code screen.
+- The email should now show a 6-digit code, not a link.
+- Without Gmail SMTP (task below), Supabase only delivers to emails on your Supabase team, and only a few per hour. If resend says "Too many requests", wait and try later.
+
+**Optional cleanup:** **Authentication** → **URL Configuration** → redirect URLs for the old email links (e.g. `gymlog://...`) are no longer needed.
+
+### Done when
+
+- [ ] "Confirm signup" template shows `{{ .Token }}`, with no link
+- [ ] "Reset password" template shows `{{ .Token }}`, with no link
+- [ ] Confirm email ON, OTP length 6, OTP expiry 3600s, minimum interval 60s (if available)
+- [ ] A registration email with a 6-digit code arrived at your own (team) email
+
+---
+
 ## [ ] Set up Gmail SMTP for Supabase auth emails
 
 **Status:** Blocked. The Gmail App Password couldn't be created yet.
-**Needed before:** Phase 1 (Auth with codes) can be finished and tested, and before any friend can create an account. See `SPEC.md` → section 3.1, "Email sending (custom SMTP)".
+**Needed before:** Phase 1's final check (codes reaching an email outside the Supabase team), and before any friend can create an account. The phase 1 code itself is finished. See `SPEC.md` → section 3.1, "Email sending (custom SMTP)".
 
 ### Why this is needed
 
@@ -52,19 +119,8 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 **4. Raise the email rate limit**
 - Supabase Dashboard → **Authentication** → **Rate Limits** → set the email limit to about **30 per hour**. The default is very low.
 
-**5. Switch the email templates to show the 6-digit code**
-- Supabase Dashboard → **Authentication** → **Emails** → **Templates**.
-- In **Confirm signup** and **Reset password**, replace the link (`{{ .ConfirmationURL }}`) with the code: `{{ .Token }}`. The app (since phase 1) only accepts codes; links in these emails no longer work.
-  - You can copy the bodies from `supabase/templates/confirmation.html` and `supabase/templates/recovery.html` (the local versions).
-  - Suggested subjects: `Your Gym Log code` and `Your Gym Log password reset code`.
-- In **Authentication** → **Sign In / Providers** → **Email**, check:
-  - **Confirm email** is ON (otherwise sign-up logs in straight away and no code is sent).
-  - **Email OTP length** is **6**. The app only accepts 6 digits.
-  - **Email OTP expiration** is **3600** seconds (1 hour), which the email text promises.
-  - **Minimum interval per user** (between emails) is **60** seconds, matching the app's resend cooldown.
-- Optional cleanup: **Authentication** → **URL Configuration** → redirect URLs for the old email links (e.g. `gymlog://...`) are no longer needed.
-
-**6. Test it**
+**5. Test it**
+- Do the "Switch the Supabase auth emails to 6-digit codes" task above first.
 - Register in the app with an email address that is **not** on the Supabase team, e.g. a second personal address or a friend's.
 - Check that the code email arrives, including the spam folder, and that the code verifies the account.
 - Test **Forgot password** the same way.
@@ -81,8 +137,6 @@ Tasks the owner has to do by hand: things in dashboards or accounts that code (o
 - [ ] App Password created
 - [ ] Custom SMTP enabled and saved in Supabase
 - [ ] Email rate limit raised
-- [ ] "Confirm signup" and "Reset password" templates use `{{ .Token }}`
-- [ ] Confirm email ON, OTP length 6, OTP expiry 3600s, minimum interval 60s
 - [ ] Registration code received on a non-team email address and verified
 - [ ] Forgot-password code received and password changed
 
