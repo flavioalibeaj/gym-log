@@ -105,7 +105,14 @@ Friends have their own accounts, so each user can delete their account and all t
 - **Cardio:** not in the premade seed for now. None of the fixed muscle groups fit cardio, so `distance_time` exists in the schema but no premade exercise uses it yet.
 - **Custom exercises:** the user can create one with a name, muscle group, equipment (one of the equipment values in section 5, or none) and tracking type. Only that user can see it.
   - They can be edited and deleted. Premade exercises can't.
-  - **Delete** (`delete_custom_exercise` RPC): an exercise that nothing references is really deleted, along with its note. One that's used in a template, program or logged workout is archived instead (`archived_at`), so the history stays intact. Archived exercises are hidden from the library, and their name can be reused.
+  - **Delete or Archive** (decided in phase 6): the exercise screen shows **Delete** only when nothing uses the exercise, and **Archive** otherwise. It counts as used if any of these is true:
+    - a split or program contains it,
+    - a logged workout on the server has it (also as the exercise swapped away from), checked with `custom_exercise_in_use`,
+    - a workout on this phone has it, in progress or not synced yet.
+  - **Delete** (`delete_custom_exercise` RPC) removes it for good, along with its note. As a safety net, the RPC still archives instead if the server finds it in use (e.g. used on another device in the meantime), and the app says so.
+  - **Archive** sets `archived_at`: hidden from the library and swaps, while programs and history keep showing it. Its name can be reused.
+  - **Archived exercises** (link at the bottom of the library) lists them; opening one offers **Restore**. Restoring fails with a friendly message when an active exercise already has that name.
+  - Without a connection the screen can't check, so neither button is available (both need the server anyway).
   - The **tracking type** can't change once the exercise appears in a logged workout, because the old sets would lose their meaning. A database trigger enforces this, and the form shows it as a field error.
   - A custom exercise may have the same name as a premade one. Custom exercises carry a "Custom" badge in the list. Two of your own active exercises can't share a name (case and spaces ignored).
 - **Exercise notes:** one long-lived note per user per exercise, e.g. "I prefer high bar over low bar". Works for premade and custom exercises. Shown on the exercise detail screen and at the top of that exercise during a workout. Saving an empty note removes it.
@@ -351,7 +358,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   program     Active program, customize, saved copies, choose split, custom splits
               (index, splits/, splits/new, splits/[templateId]/{index,edit,details,start},
                [programId]/{index,edit,schedule,duplicate}, day, slot, pick-exercise, saved)
-  exercises   Library, exercise detail (notes, history, chart), new exercise
+  exercises   Library, exercise detail (notes, history, chart), new exercise, archived
   history     Workouts list, workout detail, programs list
   settings    Settings, account, delete account, about
 workout/[id]  Active workout (full screen, outside tabs). id=new&dayId&week starts one.
@@ -430,6 +437,7 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 - `duplicate_program(program_id, name)`: copies the program as status 'saved'.
 - `activate_program(program_id)`: marks the current active program completed and activates this one.
 - `delete_custom_exercise(exercise_id)`: returns `'deleted'` or `'archived'` (see section 3.4). Only the caller's own custom exercises.
+- `custom_exercise_in_use(exercise_id)`: true when a template, program or workout references the caller's own custom exercise (P0002 otherwise). Decides Delete vs Archive. Added in phase 6 (`20261204120000_exercise_in_use.sql`).
 - `recent_exercises(limit)`: `(exercise_id, last_used_at)` from the caller's completed workouts (`done` exercises only), newest first.
 - `reorder_program_days(program_id, ids[])`, `reorder_program_exercises(program_day_id, ids[])`, `reorder_template_days(template_id, ids[])`, `reorder_template_exercises(template_day_id, ids[])`: set positions to the array order in one transaction. The array must list every child exactly once (22023). Templates: own only. Added in phase 4 (`20261201120000_program_editing.sql`).
 - `set_program_schedule(program_id, schedule_mode, weekdays[])`: one weekday (or null) per day in position order, validated like `start_program`. Added in phase 4.
