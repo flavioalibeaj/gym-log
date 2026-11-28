@@ -45,6 +45,7 @@ function RootNavigator() {
         guard={isAuthenticated && !isPasswordRecovery}
         redirectTo={isPasswordRecovery ? '/reset-password' : '/login'}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="workout/[id]" options={{ presentation: 'fullScreenModal' }} />
       </Stack.Protected>
     </Stack>
   );
