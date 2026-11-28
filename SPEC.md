@@ -132,7 +132,12 @@ Friends have their own accounts, so each user can delete their account and all t
   - a rep range (min–max)
   - rest time
   - an optional **set progression**, e.g. weeks 1–3: 3 sets, weeks 4–6: 4 sets, weeks 7+: 5 sets
-- **Custom splits:** the user can build their own template (days, exercises, sets, reps, rest). Only that user can see it.
+- **Custom splits:** the user can build their own template (days, exercises, sets, reps, rest). Only that user can see it. Built in phase 4:
+  - **New split:** name, optional description, suggested weeks. Then the builder: add, rename, reorder (up/down buttons) and remove days, set a suggested weekday per day (optional), and edit each day's exercises with the same day editor as programs.
+  - New exercises in a day start at 3 × 8–12 with 90s rest; the user adjusts them afterwards.
+  - A split needs at least one day before it can be started. In fixed-weekday mode, the start screen asks for a weekday for every day that has none.
+  - **Delete split:** programs started from it keep working, but lose their template link, so they can't be reverted anymore.
+  - Premade splits are read-only (RLS); the user customizes their program copy instead.
 - The exercise lists below have been reviewed by the owner. The seed migration must match them.
 
 #### Premade split contents
@@ -205,22 +210,25 @@ Starting a split creates a **program**: the user's own copy that can be changed 
 - **Start a program:**
   1. Choose a split.
   2. Choose a schedule mode:
-     - **Fixed weekdays:** assign each day to a weekday. This is the default, with the template's suggested days.
+     - **Fixed weekdays:** assign each day to a weekday. This is the default, with the template's suggested days. Every day needs its own weekday (no repeats).
      - **Next in sequence:** always do the next day not yet done.
-  3. Choose the number of weeks (6 / 8 / 10 / 12 / custom).
-  4. Choose a start date.
+  3. Choose the number of weeks (6 / 8 / 10 / 12 / custom, 1–104).
+  4. Choose a start date: **Today / Tomorrow / Next Monday** plus −/+ one-day buttons (not before today). No native date picker, so no extra dependency.
+  5. Optional program name (defaults to the split name).
+  - If a program is already active, the app asks "End your current program?" first. It's then marked completed.
 - **Customize:**
-  - swap an exercise (choose from the same muscle group)
+  - swap an exercise (choose from the same muscle group). Sets, reps, rest and progression stay the same.
   - add or remove exercises
-  - reorder
+  - reorder exercises with up/down buttons (saved through the `reorder_*` RPCs; the new order shows right away and rolls back if saving fails)
   - change sets, rep range and rest
-  - edit set progression
+  - edit set progression (a list of "from week N: S sets" steps; before the first step, the exercise's sets apply)
   - rename days
-  - change weekdays
-- **Program notes:** a free-text note on the program.
-- **Revert to original:** replaces the program's days and exercises with a fresh copy from its template. Before reverting, the app asks: *"Save a copy of your current version first?"*
-- **Duplicate / saved copies:** any program can be duplicated with a name ("My PPL – SLDL version"). Saved copies are listed under the template and can be activated later.
-- **Extend:** add weeks to the active program at any time.
+  - change weekdays, the schedule mode and the day order (Schedule screen, `set_program_schedule`)
+- **Program notes:** a free-text note on the program, edited together with the program name.
+- **Revert to original:** replaces the program's days and exercises with a fresh copy from its template. Before reverting, the app asks: *"Save a copy of your current version first?"* (Save copy & revert / Revert / Cancel). The copy is named "<name> (before revert)". Only shown while the template still exists.
+- **Duplicate / saved copies:** any program can be duplicated with a name ("My PPL – SLDL version"). Saved copies are listed under the template (split screen) and on the Saved copies screen (with completed programs), and can be activated later. Activating starts it today.
+- **Delete:** saved and completed programs can be deleted after a confirmation. The active program can't (enforced by an RLS policy). Workouts logged with a deleted program stay in history, with their snapshots.
+- **Extend:** add weeks (+1 / +2 / +4, up to 104) to a program at any time.
 - **End of program:** when the last week is done, the dashboard offers **Extend**, **Finish**, or **Start a new program**.
 - Only one active program at a time. Activating another program asks to end the current one.
 
@@ -301,6 +309,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - A sync queue retries failed uploads.
 - **Everything else:** read through TanStack Query, with the cache persisted on the device so the app opens and shows the program, exercises and history offline.
 - **Offline changes:** program edits and notes made offline are queued as mutations and sent when back online. If this is too complex for v1, those screens show "You're offline", and only workout logging works offline.
+  - **v1 decision (phase 4):** program and split edits aren't queued. A failed save shows "You're offline. Check your connection and try again." Reading uses the query cache.
 - Show a small offline indicator and an unsynced-workouts count.
 
 ## 4. Navigation
@@ -309,7 +318,9 @@ Starting a split creates a **program**: the user's own copy that can be changed 
 (auth)        login, register, verify-code, forgot-password, reset-password
 (tabs)
   index       Dashboard
-  program     Active program, customize, saved copies, choose split
+  program     Active program, customize, saved copies, choose split, custom splits
+              (index, splits/, splits/new, splits/[templateId]/{index,edit,details,start},
+               [programId]/{index,edit,schedule,duplicate}, day, slot, pick-exercise, saved)
   exercises   Library, exercise detail (notes, history, chart), new exercise
   history     Workouts list, workout detail, programs list
   settings    Settings, account, delete account, about
@@ -385,6 +396,10 @@ All tables have RLS enabled. "User-owned" means `user_id uuid not null reference
 - `activate_program(program_id)`: marks the current active program completed and activates this one.
 - `delete_custom_exercise(exercise_id)`: returns `'deleted'` or `'archived'` (see section 3.4). Only the caller's own custom exercises.
 - `recent_exercises(limit)`: `(exercise_id, last_used_at)` from the caller's completed workouts (`done` exercises only), newest first.
+- `reorder_program_days(program_id, ids[])`, `reorder_program_exercises(program_day_id, ids[])`, `reorder_template_days(template_id, ids[])`, `reorder_template_exercises(template_day_id, ids[])`: set positions to the array order in one transaction. The array must list every child exactly once (22023). Templates: own only. Added in phase 4 (`20261201120000_program_editing.sql`).
+- `set_program_schedule(program_id, schedule_mode, weekdays[])`: one weekday (or null) per day in position order, validated like `start_program`. Added in phase 4.
+
+`programs` has separate insert / update / delete policies; the delete policy only allows `status <> 'active'` (phase 4).
 
 Trigger `exercises_lock_tracking_type` rejects a `tracking_type` change on an exercise that has `workout_exercises` rows, with errcode `GL001`. Added in phase 3 (`20261130120000_exercise_library.sql`).
 
@@ -416,7 +431,7 @@ Build one phase at a time. At the end of each phase, typecheck, lint and test mu
 | 1 | **Auth with codes:** Gmail SMTP setup (owner does this in the dashboard), register + verify code, login, unverified handling, forgot/reset password with code, log out | Full auth works on a phone with real emails, including an address outside the Supabase team |
 | 2 | **Premade content:** muscle groups, exercise library, PPL / Upper-Lower / Full Body templates | Seed data matches the lists in section 3.5 |
 | 3 | **Exercise library:** browse, search, recent, custom exercises, exercise notes | Can find any exercise in a few taps and save a note |
-| 4 | **Programs:** choose split, schedule mode, weeks, start; customize; notes; revert; duplicate and saved copies; extend; activate | All program actions work, and history is untouched by edits |
+| 4 | **Programs:** choose split, schedule mode, weeks, start; customize; notes; revert; duplicate and saved copies; extend; activate; delete saved copies; custom split builder (section 3.5) | All program actions work, and history is untouched by edits |
 | 5 | **Dashboard:** today's workout, week X of Y, last session, start/resume, missed-day handling, end-of-program prompt | Correct for both schedule modes |
 | 6 | **Active workout:** SQLite storage, logging, rep markers (f / ?), last time, swap (today/permanent), skip, set notes, rest timer + notifications, workout timer, resume, end/discard, sync | A full workout can be logged in airplane mode, app killed mid-workout, resumed, then synced |
 | 7 | **History:** programs, workouts, workout detail, exercise history + chart (with rep markers) | Charts show real logged data; failed sets count reps − 1 |
