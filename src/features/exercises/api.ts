@@ -43,6 +43,16 @@ const MUSCLE_GROUP_COLUMNS = 'id, slug, name, sort_order';
 const EXERCISE_COLUMNS = 'id, user_id, name, muscle_group_id, equipment, tracking_type, archived_at';
 
 function mapError(error: PostgrestError, fallback: string): ExercisesServiceError {
+  // Development only. `details` is left out on purpose: for constraint errors
+  // it can contain row values (user id, exercise name).
+  if (__DEV__) {
+    console.warn(`[exercises] ${fallback}`, {
+      code: error.code,
+      message: error.message,
+      hint: error.hint,
+    });
+  }
+
   // 23505: exercises_owner_name_key (one active name per owner).
   if (error.code === '23505') {
     return new ExercisesServiceError('You already have an exercise with this name.', 'duplicate_name');

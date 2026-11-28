@@ -75,7 +75,8 @@ supabase/
 
 ### Database conventions (follow the existing migrations)
 
-- Policies are `to authenticated` and use `(select auth.uid())`. `anon` has no table access: revoke it on new tables, and revoke `truncate` from `authenticated`.
+- Policies are `to authenticated` and use `(select auth.uid())`. `anon` has no table access.
+- **Table privileges are explicit.** Default privileges don't grant tables to `anon`/`authenticated` (hosted Supabase doesn't, and `20261130130000_table_grants.sql` makes local match). Every new table needs `grant select[, insert, update, delete] on ... to authenticated` matching its policies, or the API returns 42501 even when a policy allows the row. Never grant `truncate`, `references` or `trigger`. `supabase/tests/04_table_grants.test.sql` fails if a public table has no grant.
 - Ownership patterns: user-owned tables have `user_id ... default auth.uid() references auth.users on delete cascade`. Shared + owned tables use `user_id is null` for premade rows. Child tables check ownership through their parent row with `exists (...)`.
 - Write policies that reference an exercise also check `private.can_use_exercise(...)`, so users can't point at another user's custom exercise.
 - Helper functions go in the `private` schema (not exposed by the API). RPCs in `public` are `security invoker` with `set search_path = ''`, and execute is granted to `authenticated` only.
