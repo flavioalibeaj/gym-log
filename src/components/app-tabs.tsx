@@ -20,6 +20,11 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="program">
+        <NativeTabs.Trigger.Label>Program</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="list.bullet.clipboard" md="event_note" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="exercises">
         <NativeTabs.Trigger.Label>Exercises</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="dumbbell" md="fitness_center" />
