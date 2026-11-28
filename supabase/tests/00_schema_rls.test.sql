@@ -27,10 +27,10 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'b@example.test');
 
 insert into public.muscle_groups (id, slug, name, sort_order)
-values ('aaaaaaaa-0000-0000-0000-000000000001', 'chest', 'Chest', 1);
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'test-chest', 'Test Chest', 1);
 
 insert into public.exercises (id, user_id, name, muscle_group_id, equipment, tracking_type) values
-  ('eeeeeeee-0000-0000-0000-000000000001', null, 'Bench Press', 'aaaaaaaa-0000-0000-0000-000000000001', 'barbell', 'weight_reps'),
+  ('eeeeeeee-0000-0000-0000-000000000001', null, 'Test Bench Press', 'aaaaaaaa-0000-0000-0000-000000000001', 'barbell', 'weight_reps'),
   ('eeeeeeee-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', 'A Custom Press', 'aaaaaaaa-0000-0000-0000-000000000001', 'machine', 'weight_reps'),
   ('eeeeeeee-0000-0000-0000-00000000000b', '22222222-2222-2222-2222-222222222222', 'B Custom Press', 'aaaaaaaa-0000-0000-0000-000000000001', 'machine', 'weight_reps');
 
@@ -92,14 +92,14 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
 
 select is((select count(*)::int from public.profiles), 1, 'A sees only own profile');
-select is((select count(*)::int from public.muscle_groups), 1, 'A can read muscle groups');
+select is((select count(*)::int from public.muscle_groups), 12, 'A can read muscle groups (11 seeded + fixture)');
 select throws_ok(
   $$insert into public.muscle_groups (slug, name) values ('x', 'X')$$,
   '42501', null, 'A cannot insert muscle groups'
 );
 
 -- exercises: premade + own
-select is((select count(*)::int from public.exercises), 2, 'A sees premade + own exercises only');
+select is((select count(*)::int from public.exercises where id::text like 'eeeeeeee-%'), 2, 'A sees premade + own fixture exercises only');
 select is_empty(
   $$update public.exercises set name = 'Hacked' where id = 'eeeeeeee-0000-0000-0000-000000000001' returning id$$,
   'A cannot update a premade exercise'
@@ -136,9 +136,9 @@ select throws_ok(
 );
 
 -- templates
-select is((select count(*)::int from public.split_templates), 1, 'A sees the premade template');
-select is((select count(*)::int from public.template_days), 2, 'A sees premade template days');
-select is((select count(*)::int from public.template_exercises), 2, 'A sees premade template exercises');
+select is((select count(*)::int from public.split_templates where id = 'cccccccc-0000-0000-0000-000000000001'), 1, 'A sees the premade fixture template');
+select is((select count(*)::int from public.template_days where template_id = 'cccccccc-0000-0000-0000-000000000001'), 2, 'A sees premade fixture template days');
+select is((select count(*)::int from public.template_exercises where template_day_id::text like 'dddddddd-%'), 2, 'A sees premade fixture template exercises');
 select is_empty(
   $$update public.template_days set name = 'Hacked' returning id$$,
   'A cannot edit premade template days'
@@ -202,7 +202,7 @@ set constraints all deferred;
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
 
 select is((select count(*)::int from public.profiles), 1, 'B sees only own profile');
-select is((select count(*)::int from public.exercises), 2, 'B sees premade + own exercises only');
+select is((select count(*)::int from public.exercises where id::text like 'eeeeeeee-%'), 2, 'B sees premade + own fixture exercises only');
 select is((select count(*)::int from public.exercise_notes), 0, 'B sees no notes of A');
 select is((select count(*)::int from public.programs), 0, 'B sees no programs of A');
 select is((select count(*)::int from public.program_days), 0, 'B sees no program days of A');
@@ -257,7 +257,7 @@ select is((select count(*)::int from public.programs where user_id = '11111111-1
 select is((select count(*)::int from public.program_days), 0, 'cascade: program days gone');
 select is((select count(*)::int from public.workouts where user_id = '11111111-1111-1111-1111-111111111111'), 0, 'cascade: workouts gone');
 select is((select count(*)::int from public.workout_sets), 0, 'cascade: workout sets gone');
-select is((select count(*)::int from public.exercises where user_id is null), 1, 'premade exercises untouched');
+select is((select count(*)::int from public.exercises where user_id is null), 91, 'premade exercises untouched (90 seeded + fixture)');
 select is((select count(*)::int from public.exercises where user_id = '22222222-2222-2222-2222-222222222222'), 1, 'other users untouched');
 
 select * from finish();
