@@ -597,7 +597,31 @@ export type Database = {
           last_used_at: string
         }[]
       }
+      reorder_program_days: {
+        Args: { p_ids: string[]; p_program_id: string }
+        Returns: undefined
+      }
+      reorder_program_exercises: {
+        Args: { p_ids: string[]; p_program_day_id: string }
+        Returns: undefined
+      }
+      reorder_template_days: {
+        Args: { p_ids: string[]; p_template_id: string }
+        Returns: undefined
+      }
+      reorder_template_exercises: {
+        Args: { p_ids: string[]; p_template_day_id: string }
+        Returns: undefined
+      }
       revert_program: { Args: { p_program_id: string }; Returns: undefined }
+      set_program_schedule: {
+        Args: {
+          p_program_id: string
+          p_schedule_mode: Database["public"]["Enums"]["schedule_mode"]
+          p_weekdays: number[]
+        }
+        Returns: undefined
+      }
       start_program: {
         Args: {
           p_name?: string
