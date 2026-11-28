@@ -51,8 +51,8 @@ function intString(label: string, min: number, max: number) {
   return z
     .string()
     .trim()
-    .min(1, `Enter ${label}.`)
-    .regex(/^\d+$/, `Enter ${label} as a whole number.`)
+    .min(1, { message: `Enter ${label}.`, abort: true })
+    .regex(/^\d+$/, { message: `Enter ${label} as a whole number.`, abort: true })
     .refine((value) => {
       const n = Number(value);
       return n >= min && n <= max;

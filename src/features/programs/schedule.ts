@@ -96,12 +96,9 @@ export function setsRepsLabel(sets: number, repMin: number, repMax: number) {
   return `${sets} × ${reps}`;
 }
 
-/** "90s", "2:30". */
+/** "90s", like the spec and the gym whiteboard. */
 export function restLabel(seconds: number) {
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  return rest === 0 ? `${minutes} min` : `${minutes}:${pad(rest)}`;
+  return `${seconds}s`;
 }
 
 /** "Weeks 1–3: 3 sets · weeks 4+: 4 sets". */
