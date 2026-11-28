@@ -1,4 +1,6 @@
-import type { Exercise } from '@/features/exercises/api';
+import { useEffect } from 'react';
+
+import { ExercisesServiceError, type Exercise } from '@/features/exercises/api';
 import {
   useExercises,
   useMuscleGroups,
@@ -24,6 +26,15 @@ export function useExerciseLibrary(filters: ExerciseFilters) {
   const muscleGroups = useMuscleGroups();
   const recentlyUsed = useRecentlyUsed();
   const recentViews = useRecentViews();
+
+  // Development only: errors that didn't come through the API's error mapping
+  // (which logs its own) are logged here, so a failed load is never silent.
+  const loadError = exercises.error ?? muscleGroups.error;
+  useEffect(() => {
+    if (__DEV__ && loadError && !(loadError instanceof ExercisesServiceError)) {
+      console.warn('[exercises] Unexpected error while loading the library', loadError);
+    }
+  }, [loadError]);
 
   const allExercises = exercises.data ?? [];
   const groups = muscleGroups.data ?? [];
