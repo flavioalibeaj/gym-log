@@ -6,11 +6,6 @@ import { useSignIn, useSignOut, useSignUp } from '@/features/auth/queries';
 import { createTestQueryClient, createWrapper, mockAuthProviderApi } from '@/features/auth/test-utils';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('expo-linking', () => ({
-  getInitialURL: jest.fn().mockResolvedValue(null),
-  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
-  createURL: jest.fn((path: string) => `gymlog://${path}`),
-}));
 
 beforeEach(() => {
   jest.restoreAllMocks();
