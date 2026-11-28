@@ -172,6 +172,14 @@ export const exercisesService = {
     return data?.note ?? null;
   },
 
+  /** All of the user's notes, by exercise id. The workout screen shows them offline. */
+  async listNotes(): Promise<Record<string, string>> {
+    const { data, error } = await supabase.from('exercise_notes').select('exercise_id, note');
+
+    if (error) throw mapError(error, 'Unable to load your notes.');
+    return Object.fromEntries(data.map((row) => [row.exercise_id, row.note]));
+  },
+
   /** Saves the user's note. An empty note removes it. Returns the stored note. */
   async saveNote(userId: string, exerciseId: string, note: string): Promise<string | null> {
     const trimmed = note.trim();

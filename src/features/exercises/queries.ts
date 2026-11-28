@@ -14,6 +14,7 @@ export const exerciseKeys = {
   recentlyUsed: () => [...exerciseKeys.all, 'recently-used'] as const,
   recentViews: (userId: string) => [...exerciseKeys.all, 'recent-views', userId] as const,
   note: (exerciseId: string) => [...exerciseKeys.all, 'note', exerciseId] as const,
+  notes: () => [...exerciseKeys.all, 'notes'] as const,
   muscleGroups: () => ['muscle-groups'] as const,
 };
 
@@ -55,6 +56,12 @@ export const exerciseNoteQuery = (exerciseId: string) =>
   queryOptions({
     queryKey: exerciseKeys.note(exerciseId),
     queryFn: () => exercisesService.getNote(exerciseId),
+  });
+
+export const exerciseNotesQuery = () =>
+  queryOptions({
+    queryKey: exerciseKeys.notes(),
+    queryFn: () => exercisesService.listNotes(),
   });
 
 export function useMuscleGroups() {
@@ -99,6 +106,11 @@ export function useRecordExerciseView() {
 
 export function useExerciseNote(exerciseId: string) {
   return useQuery(exerciseNoteQuery(exerciseId));
+}
+
+/** Every note at once, by exercise id (the active workout). */
+export function useExerciseNotes() {
+  return useQuery(exerciseNotesQuery());
 }
 
 export function useCreateExercise() {
@@ -152,6 +164,11 @@ export function useSaveExerciseNote(exerciseId: string) {
     },
     onSuccess: (note) => {
       queryClient.setQueryData(exerciseNoteQuery(exerciseId).queryKey, note);
+      queryClient.setQueryData(exerciseNotesQuery().queryKey, (notes) => {
+        if (!notes) return notes;
+        const { [exerciseId]: _old, ...rest } = notes;
+        return note ? { ...rest, [exerciseId]: note } : rest;
+      });
     },
   });
 }
