@@ -71,6 +71,18 @@ export function usePrograms() {
   return useQuery(programsQuery());
 }
 
+/**
+ * Looks up the current active program, loading the list first if needed, so a
+ * confirmation is never skipped just because the list hasn't loaded yet.
+ */
+export function useFindActiveProgram() {
+  const queryClient = useQueryClient();
+  return async () => {
+    const programs = await queryClient.ensureQueryData(programsQuery());
+    return programs.find((program) => program.status === 'active') ?? null;
+  };
+}
+
 export function useActiveProgram() {
   return useQuery(activeProgramQuery());
 }

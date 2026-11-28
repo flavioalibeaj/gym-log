@@ -13,7 +13,7 @@ import type { Split } from '@/features/programs/api';
 import { StartDatePicker } from '@/features/programs/components/StartDatePicker';
 import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
 import { WeekdayPicker } from '@/features/programs/components/WeekdayPicker';
-import { usePrograms, useStartProgram } from '@/features/programs/queries';
+import { useFindActiveProgram, useStartProgram } from '@/features/programs/queries';
 import {
   SCHEDULE_MODE_HINTS,
   SCHEDULE_MODE_LABELS,
@@ -36,9 +36,8 @@ type StartProgramFormProps = {
 
 /** Choose schedule mode, weeks and start date, then copy the split into a program. */
 export function StartProgramForm({ split, today = toIsoDate(new Date()) }: StartProgramFormProps) {
-  const programs = usePrograms();
+  const findActiveProgram = useFindActiveProgram();
   const start = useStartProgram();
-  const current = programs.data?.find((program) => program.status === 'active');
 
   const {
     control,
@@ -81,7 +80,16 @@ export function StartProgramForm({ split, today = toIsoDate(new Date()) }: Start
     }
   };
 
-  const submit = handleSubmit((values) => {
+  const submit = handleSubmit(async (values) => {
+    let current;
+    try {
+      current = await findActiveProgram();
+    } catch (error) {
+      setError('root.server', {
+        message: errorMessage(error, 'Unable to start the program. Try again.'),
+      });
+      return;
+    }
     if (!current) return run(values);
     Alert.alert(
       'End your current program?',

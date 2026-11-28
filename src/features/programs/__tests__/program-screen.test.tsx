@@ -130,7 +130,6 @@ describe('ProgramDetailScreen (saved copy)', () => {
     mockParams = { programId: 'program-2' };
     await render(<ProgramDetailScreen />, { wrapper: createWrapper() });
     await screen.findByText('My PPL – SLDL');
-    await waitFor(() => expect(mocks.listPrograms).toHaveBeenCalled());
     return { alert, mocks };
   }
 

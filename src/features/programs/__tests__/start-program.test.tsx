@@ -29,7 +29,6 @@ beforeEach(() => {
 async function renderForm(programs = [testProgramSummary({ status: 'saved' })]) {
   const mocks = mockProgramsApi({ programs });
   await render(<StartProgramForm split={testSplit()} today={TODAY} />, { wrapper: createWrapper() });
-  await waitFor(() => expect(mocks.listPrograms).toHaveBeenCalled());
   return mocks;
 }
 

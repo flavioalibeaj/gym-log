@@ -13,7 +13,7 @@ import { errorMessage, InlineError } from '@/features/programs/components/StateV
 import {
   useActivateProgram,
   useDeleteProgram,
-  usePrograms,
+  useFindActiveProgram,
   useRevertProgram,
   useSetTotalWeeks,
 } from '@/features/programs/queries';
@@ -265,10 +265,9 @@ function RevertButton({ program }: { program: Program }) {
 }
 
 function InactiveActions({ program }: { program: Program }) {
-  const programs = usePrograms();
+  const findActiveProgram = useFindActiveProgram();
   const activate = useActivateProgram();
   const remove = useDeleteProgram();
-  const current = programs.data?.find((item) => item.status === 'active');
 
   const doActivate = () =>
     activate.mutate(
@@ -276,7 +275,15 @@ function InactiveActions({ program }: { program: Program }) {
       { onSuccess: () => router.dismissTo('/program') }
     );
 
-  const confirmActivate = () => {
+  const confirmActivate = async () => {
+    let current;
+    try {
+      current = await findActiveProgram();
+    } catch {
+      activate.reset();
+      Alert.alert('Unable to activate', "You're offline or something went wrong. Try again.");
+      return;
+    }
     if (!current) {
       doActivate();
       return;
@@ -321,7 +328,7 @@ function InactiveActions({ program }: { program: Program }) {
           isLoading={activate.isPending}
           loadingText="Activating…"
           disabled={remove.isPending}
-          onPress={confirmActivate}>
+          onPress={() => void confirmActivate()}>
           <Text>Activate</Text>
         </LoadingButton>
         <LoadingButton
