@@ -27,9 +27,10 @@ export function Sheet({ visible, title, onClose, tall, children }: SheetProps) {
           onPress={onClose}
         />
         <SafeAreaView
+          accessibilityViewIsModal
           edges={['bottom']}
           className={cn('rounded-t-2xl border-t border-border bg-background', tall && 'h-[85%]')}>
-          <View className="px-5 pt-5" accessibilityViewIsModal>
+          <View className="px-5 pt-5">
             <Text variant="h4" accessibilityRole="header">
               {title}
             </Text>
