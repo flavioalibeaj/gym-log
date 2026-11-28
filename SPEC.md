@@ -102,6 +102,7 @@ Friends have their own accounts, so each user can delete their account and all t
   - `distance_time`: distance + duration, for cardio
 
   The logging screen shows the input fields that match the exercise's tracking type.
+- **Cardio:** not in the premade seed for now. None of the fixed muscle groups fit cardio, so `distance_time` exists in the schema but no premade exercise uses it yet.
 - **Custom exercises:** the user can create one with a name, muscle group, equipment and tracking type. Only that user can see it.
   - Custom exercises are archived rather than hard-deleted when they have history, so the history stays intact.
 - **Exercise notes:** one long-lived note per user per exercise, e.g. "I prefer high bar over low bar". Works for premade and custom exercises. Shown on the exercise detail screen and at the top of that exercise during a workout.
@@ -134,7 +135,12 @@ Friends have their own accounts, so each user can delete their account and all t
 - **No conventional deadlift** in any premade split. Erectors and hamstrings are trained with Romanian deadlift, stiff-leg deadlift and back extensions. Conventional deadlift still exists in the library as a swap option.
 - **Rest:** 150s for the first, heavy compound lift of each day; 90s for other compounds; 75s for isolation exercises.
 - **Set progression:** every isolation exercise gets +1 set from week 4. Compounds stay the same.
+- **Compound vs isolation** (decided in phase 2):
+  - **Isolation:** lateral raises, triceps pushdown, overhead cable triceps extension, skull crusher, cable chest fly, face pull, rear delt fly, straight-arm pulldown, all curls, leg curls, leg extension, calf raises, hanging leg raise, cable crunch and 45° back extension.
+  - **Compound:** everything else, including Hip Thrust and Dips.
+  - Every day starts with a compound, so the first exercise always gets 150s.
 - Notation: sets × rep range.
+- Day names in Full Body are "Full Body A", "Full Body B" and "Full Body C".
 
 **Push / Pull / Legs** (6 days, default Mon–Sat)
 
@@ -376,6 +382,18 @@ The child tables (`template_days`, `template_exercises`, `program_days`, `progra
 ### Premade content
 
 Muscle groups, premade exercises and the 3 premade splits are inserted by **migrations** (`supabase/migrations/`), so they reach production. Use fixed UUIDs or slugs so later migrations can update them safely.
+
+Seeded in phase 2 (`20261129120000_premade_exercises.sql`, `20261129120100_premade_splits.sql`). `supabase/tests/02_premade_content.test.sql` checks the seed against section 3.5. The IDs follow this scheme:
+
+| Rows | ID / key |
+|---|---|
+| Muscle groups | `10000000-0000-0000-0000-0000000000NN` (NN = sort order) and a slug (`chest`, `back`, …, `abs`) |
+| Exercises (90) | `20000000-0000-0000-00GG-0000000000NN` (GG = muscle group number) |
+| Splits | `30000000-0000-0000-0000-00000000000N` and slugs `ppl`, `upper-lower`, `full-body` |
+| Template days | (split slug, position) |
+| Template exercises | (split slug, day position, position) |
+
+Equipment values: `barbell`, `dumbbell`, `cable`, `machine`, `bodyweight`, `smith_machine`, `ez_bar`, `plate`.
 
 ## 6. Build phases
 

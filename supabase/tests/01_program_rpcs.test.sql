@@ -12,12 +12,12 @@ insert into auth.users (id, email) values
   ('22222222-2222-2222-2222-222222222222', 'b@example.test');
 
 insert into public.muscle_groups (id, slug, name, sort_order)
-values ('aaaaaaaa-0000-0000-0000-000000000001', 'chest', 'Chest', 1);
+values ('aaaaaaaa-0000-0000-0000-000000000001', 'test-chest', 'Test Chest', 1);
 
 insert into public.exercises (id, user_id, name, muscle_group_id) values
-  ('eeeeeeee-0000-0000-0000-000000000001', null, 'Bench Press', 'aaaaaaaa-0000-0000-0000-000000000001'),
-  ('eeeeeeee-0000-0000-0000-000000000002', null, 'Incline Press', 'aaaaaaaa-0000-0000-0000-000000000001'),
-  ('eeeeeeee-0000-0000-0000-000000000003', null, 'Cable Fly', 'aaaaaaaa-0000-0000-0000-000000000001');
+  ('eeeeeeee-0000-0000-0000-000000000001', null, 'Test Bench Press', 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ('eeeeeeee-0000-0000-0000-000000000002', null, 'Test Incline Press', 'aaaaaaaa-0000-0000-0000-000000000001'),
+  ('eeeeeeee-0000-0000-0000-000000000003', null, 'Test Cable Fly', 'aaaaaaaa-0000-0000-0000-000000000001');
 
 insert into public.split_templates (id, user_id, slug, name, default_weeks)
 values ('cccccccc-0000-0000-0000-000000000001', null, 'test-split', 'Test Split', 8);
