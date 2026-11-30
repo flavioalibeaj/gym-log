@@ -611,6 +611,10 @@ export type Database = {
         Args: { p_program_id: string; p_start_date?: string }
         Returns: undefined
       }
+      custom_exercise_in_use: {
+        Args: { p_exercise_id: string }
+        Returns: boolean
+      }
       delete_custom_exercise: {
         Args: { p_exercise_id: string }
         Returns: string
@@ -618,6 +622,24 @@ export type Database = {
       duplicate_program: {
         Args: { p_name: string; p_program_id: string }
         Returns: string
+      }
+      program_last_sets: {
+        Args: { p_program_id: string }
+        Returns: {
+          distance_m: number
+          duration_seconds: number
+          exercise_id: string
+          failed_last_rep: boolean
+          note: string
+          reps: number
+          reps_uncertain: boolean
+          rir: number
+          set_number: number
+          set_type: Database["public"]["Enums"]["set_type"]
+          started_at: string
+          weight_kg: number
+          workout_id: string
+        }[]
       }
       recent_exercises: {
         Args: { p_limit?: number }
@@ -662,6 +684,7 @@ export type Database = {
         }
         Returns: string
       }
+      sync_workout: { Args: { p_workout: Json }; Returns: undefined }
     }
     Enums: {
       app_theme: "light" | "dark" | "system"

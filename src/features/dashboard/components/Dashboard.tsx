@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 
 import { LoadingButton } from '@/components/loading-button';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useSignOut } from '@/features/auth/queries';
 import { EndOfProgramCard } from '@/features/dashboard/components/EndOfProgramCard';
 import { LastSessionCard } from '@/features/dashboard/components/LastSessionCard';
+import { ResumeBanner } from '@/features/dashboard/components/ResumeBanner';
 import { DayExercises, MissedDays, TodayCard } from '@/features/dashboard/components/TodayCard';
 import { useInProgressWorkout } from '@/features/dashboard/hooks/useInProgressWorkout';
 import { useTodayPlan } from '@/features/dashboard/hooks/useTodayPlan';
@@ -18,10 +19,13 @@ import type { Program } from '@/features/programs/api';
 import { ErrorView, LoadingView } from '@/features/programs/components/StateViews';
 import { useActiveProgram } from '@/features/programs/queries';
 import { formatDate } from '@/features/programs/schedule';
+import { SyncStatus, unsyncedLabel } from '@/features/workout/components/SyncStatus';
+import { usePendingWorkouts } from '@/features/workout/store';
 
 /** The Home tab. `today` is the local date (YYYY-MM-DD), passed in so tests can pin it. */
 export function Dashboard({ today }: { today: string }) {
   const active = useActiveProgram();
+  const inProgress = useInProgressWorkout();
 
   if (active.isPending) return <LoadingView label="Loading your program…" />;
   if (active.isError) {
@@ -36,6 +40,8 @@ export function Dashboard({ today }: { today: string }) {
         <Text variant="muted">{formatDate(today)}</Text>
         <Text variant="h3">{active.data ? active.data.name : 'Gym Log'}</Text>
       </View>
+      <SyncStatus />
+      {inProgress ? <ResumeBanner workout={inProgress} /> : null}
       {active.data ? <ProgramSection program={active.data} today={today} /> : <NoProgramCard />}
       <LastSessionCard today={today} />
       <AccountFooter />
@@ -163,6 +169,28 @@ function NoProgramCard() {
 function AccountFooter() {
   const { user } = useAuth();
   const signOut = useSignOut();
+  const pending = usePendingWorkouts();
+  const inProgress = useInProgressWorkout();
+
+  // Workouts stay on this phone for this account, so warn before signing out.
+  const confirmSignOut = () => {
+    const waiting = [
+      pending.length > 0 ? `${unsyncedLabel(pending.length)} yet.` : null,
+      inProgress ? `${inProgress.dayName} is still in progress.` : null,
+    ].filter(Boolean);
+    if (waiting.length === 0) {
+      signOut.mutate();
+      return;
+    }
+    Alert.alert(
+      'Sign out?',
+      `${waiting.join(' ')} It stays on this phone and continues when you sign in again.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: () => signOut.mutate() },
+      ]
+    );
+  };
 
   let signOutError: string | null = null;
   if (signOut.isError) {
@@ -182,7 +210,7 @@ function AccountFooter() {
         className="min-h-11"
         isLoading={signOut.isPending}
         loadingText="Signing out…"
-        onPress={() => signOut.mutate()}>
+        onPress={confirmSignOut}>
         <Text>Sign out</Text>
       </LoadingButton>
     </View>

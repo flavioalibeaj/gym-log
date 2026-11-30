@@ -9,6 +9,7 @@ import {
   TEST_USER_ID,
   testExercise,
 } from '@/features/exercises/test-utils';
+import { resetWorkoutStore, testWorkout } from '@/features/workout/test-utils';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -36,16 +37,18 @@ beforeEach(() => {
   jest.restoreAllMocks();
   mockBack.mockReset();
   mockPush.mockReset();
+  resetWorkoutStore();
 });
 
-async function renderDetail(exercise = premade, note: string | null = null) {
+async function renderDetail(exercise = premade, note: string | null = null, inUse = false) {
   const mocks = mockExercisesApi();
+  const isInUse = jest.spyOn(exercisesService, 'isInUse').mockResolvedValue(inUse);
   jest.spyOn(exercisesService, 'getExercise').mockResolvedValue(exercise);
   jest.spyOn(exercisesService, 'getNote').mockResolvedValue(note);
   mockParams = { id: exercise.id };
   await render(<ExerciseDetailScreen />, { wrapper: createWrapper() });
   await screen.findByRole('heading', { name: exercise.name });
-  return mocks;
+  return { ...mocks, isInUse };
 }
 
 /** Presses a button of the most recent Alert.alert call. */
@@ -89,7 +92,7 @@ describe('ExerciseDetailScreen', () => {
     const remove = jest.spyOn(exercisesService, 'deleteExercise').mockResolvedValue('deleted');
     await renderDetail(custom);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete exercise' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete exercise' }));
     expect(remove).not.toHaveBeenCalled();
     pressAlertButton(alert, 'Delete');
 
@@ -103,7 +106,7 @@ describe('ExerciseDetailScreen', () => {
     jest.spyOn(exercisesService, 'deleteExercise').mockResolvedValue('archived');
     await renderDetail(custom);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete exercise' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete exercise' }));
     pressAlertButton(alert, 'Delete');
 
     await waitFor(() => expect(alert).toHaveBeenLastCalledWith('Exercise archived', expect.any(String)));
@@ -119,13 +122,80 @@ describe('ExerciseDetailScreen', () => {
       );
     await renderDetail(custom);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete exercise' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete exercise' }));
     pressAlertButton(alert, 'Delete');
 
     expect(
       await screen.findByText('Unable to connect. Check your network and try again.')
     ).toBeOnTheScreen();
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('only offers Archive for an exercise used on the server', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const archive = jest
+      .spyOn(exercisesService, 'archiveExercise')
+      .mockResolvedValue({ ...custom, archived_at: '2026-12-07T10:00:00Z' });
+    const remove = jest.spyOn(exercisesService, 'deleteExercise');
+    await renderDetail(custom, null, true);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Archive exercise' }));
+    expect(screen.queryByRole('button', { name: 'Delete exercise' })).toBeNull();
+    pressAlertButton(alert, 'Archive');
+
+    await waitFor(() => expect(archive).toHaveBeenCalledWith('ex-custom'));
+    expect(remove).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  });
+
+  it('counts a workout on this phone that has not synced as used', async () => {
+    const workout = testWorkout();
+    workout.exercises[0] = { ...workout.exercises[0], exerciseId: 'ex-custom' };
+    resetWorkoutStore([workout]);
+    const mocks = await renderDetail(custom);
+
+    expect(await screen.findByRole('button', { name: 'Archive exercise' })).toBeOnTheScreen();
+    // The phone already knows, so the server isn't asked.
+    expect(mocks.isInUse).not.toHaveBeenCalled();
+  });
+
+  it('can neither delete nor archive while the check fails (offline)', async () => {
+    mockExercisesApi();
+    jest
+      .spyOn(exercisesService, 'isInUse')
+      .mockRejectedValue(new ExercisesServiceError('offline', 'network_error'));
+    jest.spyOn(exercisesService, 'getExercise').mockResolvedValue(custom);
+    jest.spyOn(exercisesService, 'getNote').mockResolvedValue(null);
+    mockParams = { id: 'ex-custom' };
+    await render(<ExerciseDetailScreen />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText(/Connect to the internet to delete or archive it/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Checking whether this exercise is used' })).toBeDisabled();
+  });
+
+  it('restores an archived exercise', async () => {
+    const archived = { ...custom, archived_at: '2026-12-07T10:00:00Z' };
+    const restore = jest.spyOn(exercisesService, 'restoreExercise').mockResolvedValue(custom);
+    await renderDetail(archived);
+
+    expect(screen.queryByRole('button', { name: 'Edit exercise' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Restore exercise' }));
+
+    await waitFor(() => expect(restore).toHaveBeenCalledWith('ex-custom'));
+    expect(await screen.findByRole('button', { name: 'Edit exercise' })).toBeOnTheScreen();
+  });
+
+  it('explains when the name is taken on restore', async () => {
+    jest
+      .spyOn(exercisesService, 'restoreExercise')
+      .mockRejectedValue(new ExercisesServiceError('dup', 'duplicate_name'));
+    await renderDetail({ ...custom, archived_at: '2026-12-07T10:00:00Z' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Restore exercise' }));
+
+    expect(
+      await screen.findByText('You already have an exercise called “My Machine Press”. Rename or archive that one first.')
+    ).toBeOnTheScreen();
   });
 
   it('shows a not-found state', async () => {

@@ -164,6 +164,15 @@ function LibraryBody({ library, query, onCreate, onOpen }: LibraryBodyProps) {
           onPress={onOpen}
         />
       )}
+      ListFooterComponent={
+        <Button
+          variant="ghost"
+          className="mx-5 mt-4 min-h-11"
+          accessibilityLabel="Archived exercises"
+          onPress={() => router.push('/exercises/archived')}>
+          <Text>Archived exercises</Text>
+        </Button>
+      }
     />
   );
 }

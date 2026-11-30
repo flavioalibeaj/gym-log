@@ -1,5 +1,6 @@
 import { PortalHost } from '@rn-primitives/portal';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -11,8 +12,9 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AuthProvider } from '@/features/auth/providers/AuthProvider';
+import { WorkoutSyncProvider } from '@/features/workout/providers/WorkoutSyncProvider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { queryClient } from '@/lib/queryClient';
+import { persistOptions, queryClient } from '@/lib/queryClient';
 import { NAV_THEME } from '@/lib/theme';
 import { verifySupabaseConnection } from '@/lib/verify-supabase-connection';
 
@@ -45,7 +47,10 @@ function RootNavigator() {
         guard={isAuthenticated && !isPasswordRecovery}
         redirectTo={isPasswordRecovery ? '/reset-password' : '/login'}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="workout/[id]" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen
+          name="workout/[id]"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
       </Stack.Protected>
     </Stack>
   );
@@ -64,16 +69,26 @@ export default function RootLayout() {
     });
   }, []);
 
-  return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={NAV_THEME[theme]}>
-        <AuthProvider>
+  const content = (
+    <ThemeProvider value={NAV_THEME[theme]}>
+      <AuthProvider>
+        <WorkoutSyncProvider>
           <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
           <AnimatedSplashOverlay />
           <RootNavigator />
           <PortalHost />
-        </AuthProvider>
-      </ThemeProvider>
-    </QueryClientProvider>
+        </WorkoutSyncProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+
+  // No device storage (e.g. web without localStorage): keep the cache in memory only.
+  if (!persistOptions) {
+    return <QueryClientProvider client={queryClient}>{content}</QueryClientProvider>;
+  }
+  return (
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+      {content}
+    </PersistQueryClientProvider>
   );
 }

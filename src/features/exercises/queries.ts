@@ -14,6 +14,9 @@ export const exerciseKeys = {
   recentlyUsed: () => [...exerciseKeys.all, 'recently-used'] as const,
   recentViews: (userId: string) => [...exerciseKeys.all, 'recent-views', userId] as const,
   note: (exerciseId: string) => [...exerciseKeys.all, 'note', exerciseId] as const,
+  notes: () => [...exerciseKeys.all, 'notes'] as const,
+  archived: () => [...exerciseKeys.all, 'archived'] as const,
+  inUse: (id: string) => [...exerciseKeys.all, 'in-use', id] as const,
   muscleGroups: () => ['muscle-groups'] as const,
 };
 
@@ -55,6 +58,26 @@ export const exerciseNoteQuery = (exerciseId: string) =>
   queryOptions({
     queryKey: exerciseKeys.note(exerciseId),
     queryFn: () => exercisesService.getNote(exerciseId),
+  });
+
+export const exerciseNotesQuery = () =>
+  queryOptions({
+    queryKey: exerciseKeys.notes(),
+    queryFn: () => exercisesService.listNotes(),
+  });
+
+export const archivedExercisesQuery = () =>
+  queryOptions({
+    queryKey: exerciseKeys.archived(),
+    queryFn: () => exercisesService.listArchivedExercises(),
+  });
+
+export const exerciseInUseQuery = (id: string) =>
+  queryOptions({
+    queryKey: exerciseKeys.inUse(id),
+    queryFn: () => exercisesService.isInUse(id),
+    // Asked right before deleting, so never trust an old answer.
+    staleTime: 0,
   });
 
 export function useMuscleGroups() {
@@ -101,6 +124,36 @@ export function useExerciseNote(exerciseId: string) {
   return useQuery(exerciseNoteQuery(exerciseId));
 }
 
+/** Every note at once, by exercise id (the active workout). */
+export function useExerciseNotes() {
+  return useQuery(exerciseNotesQuery());
+}
+
+export function useArchivedExercises() {
+  return useQuery(archivedExercisesQuery());
+}
+
+/** Server side only; combine with useExerciseOnDevice for workouts not synced yet. */
+export function useExerciseInUse(id: string, enabled: boolean) {
+  return useQuery({ ...exerciseInUseQuery(id), enabled });
+}
+
+/** Archive (archived: true) or restore (false) a custom exercise. */
+export function useSetExerciseArchived() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) =>
+      archived ? exercisesService.archiveExercise(id) : exercisesService.restoreExercise(id),
+    onSuccess: (exercise) => {
+      queryClient.setQueryData(exerciseQuery(exercise.id).queryKey, exercise);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: exerciseKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: exerciseKeys.archived() }),
+      ]);
+    },
+  });
+}
+
 export function useCreateExercise() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -137,7 +190,11 @@ export function useDeleteExercise() {
       queryClient.setQueryData(exercisesQuery().queryKey, (list) =>
         list?.filter((item) => item.id !== id)
       );
-      return queryClient.invalidateQueries({ queryKey: exerciseKeys.list() });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: exerciseKeys.list() }),
+        // The server archives it instead when it turned out to be in use.
+        queryClient.invalidateQueries({ queryKey: exerciseKeys.archived() }),
+      ]);
     },
   });
 }
@@ -152,6 +209,11 @@ export function useSaveExerciseNote(exerciseId: string) {
     },
     onSuccess: (note) => {
       queryClient.setQueryData(exerciseNoteQuery(exerciseId).queryKey, note);
+      queryClient.setQueryData(exerciseNotesQuery().queryKey, (notes) => {
+        if (!notes) return notes;
+        const { [exerciseId]: _old, ...rest } = notes;
+        return note ? { ...rest, [exerciseId]: note } : rest;
+      });
     },
   });
 }
