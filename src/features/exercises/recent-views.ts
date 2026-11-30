@@ -17,7 +17,7 @@ const recentViewsSchema = z.array(
 
 export type RecentView = z.infer<typeof recentViewsSchema>[number];
 
-type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
+type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function storageKey(userId: string) {
   return `gymlog:recent-exercises:${userId}`;
@@ -54,6 +54,11 @@ export const recentViewsStore = {
 
     storage?.setItem(storageKey(userId), JSON.stringify(next));
     return next;
+  },
+
+  /** Forgets the user's recent views on this device (account deleted). */
+  clear(userId: string, storage = defaultStorage()) {
+    storage?.removeItem(storageKey(userId));
   },
 };
 

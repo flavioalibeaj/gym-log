@@ -38,6 +38,18 @@ export class WorkoutStore {
     this.emit();
   }
 
+  /**
+   * Deletes every workout of the user from this device, including ones in
+   * progress or not synced yet. Only for a deleted account (SPEC 3.3).
+   */
+  removeAllForUser(userId: string) {
+    this.db.removeAllForUser(userId);
+    if (this.userId === userId) {
+      this.entries = [];
+      this.emit();
+    }
+  }
+
   /** Tests: start over with another database. */
   reset(db: LocalWorkoutDb, userId: string | null = null) {
     this.db = db;

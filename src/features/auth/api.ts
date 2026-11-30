@@ -172,6 +172,15 @@ export const authService = {
     if (error) throw mapAuthError(error, 'Unable to sign out. Try again.');
   },
 
+  /**
+   * Forgets the session on this device only, without asking the server (whose
+   * session may already be gone, e.g. after deleting the account). Never throws.
+   */
+  async signOutLocally() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error && __DEV__) console.warn('[Auth] Local sign-out reported an error', error.name);
+  },
+
   /** Emails a 6-digit recovery code if the account exists. Never reveals whether it does. */
   async requestPasswordReset(email: string) {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
