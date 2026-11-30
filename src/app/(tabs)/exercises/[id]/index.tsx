@@ -21,6 +21,7 @@ import {
   useRecordExerciseView,
 } from '@/features/exercises/queries';
 import { exerciseIdParamSchema } from '@/features/exercises/schemas';
+import { ExerciseHistory } from '@/features/history/components/ExerciseHistory';
 
 export default function ExerciseDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -139,9 +140,7 @@ function ExerciseDetail({ id }: { id: string }) {
             <CardTitle>History</CardTitle>
           </CardHeader>
           <CardContent>
-            <Text variant="muted">
-              Your sessions and progress chart for this exercise will show here.
-            </Text>
+            <ExerciseHistory exerciseId={id} trackingType={data.tracking_type} />
           </CardContent>
         </Card>
 
