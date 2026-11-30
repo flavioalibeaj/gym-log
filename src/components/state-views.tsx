@@ -55,11 +55,14 @@ export function NotFoundView({ message, className }: { message: string; classNam
 export function EmptyView({
   message,
   actionLabel,
+  actionAccessibilityLabel,
   onAction,
   className,
 }: {
   message: string;
   actionLabel?: string;
+  /** Defaults to `actionLabel`. */
+  actionAccessibilityLabel?: string;
   onAction?: () => void;
   className?: string;
 }) {
@@ -69,7 +72,10 @@ export function EmptyView({
         {message}
       </Text>
       {actionLabel && onAction ? (
-        <Button variant="outline" accessibilityLabel={actionLabel} onPress={onAction}>
+        <Button
+          variant="outline"
+          accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+          onPress={onAction}>
           <Text>{actionLabel}</Text>
         </Button>
       ) : null}

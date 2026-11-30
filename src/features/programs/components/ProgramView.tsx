@@ -280,9 +280,12 @@ function InactiveActions({ program }: { program: Program }) {
     let current;
     try {
       current = await findActiveProgram();
-    } catch {
+    } catch (error) {
       activate.reset();
-      Alert.alert('Unable to activate', "You're offline or something went wrong. Try again.");
+      Alert.alert(
+        'Unable to activate',
+        errorMessage(error, 'Unable to activate the program. Try again.')
+      );
       return;
     }
     if (!current) {

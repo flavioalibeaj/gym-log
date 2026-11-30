@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList } from 'react-native';
 
-import { Button } from '@/components/ui/button';
+import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { Text } from '@/components/ui/text';
 import { ExerciseListItem } from '@/features/exercises/components/ExerciseListItem';
 import { useArchivedExercises, useMuscleGroups } from '@/features/exercises/queries';
@@ -12,22 +12,13 @@ export default function ArchivedExercisesScreen() {
   const muscleGroups = useMuscleGroups();
   const groupNames = new Map((muscleGroups.data ?? []).map((group) => [group.id, group.name]));
 
-  if (archived.isPending) {
-    return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background">
-        <ActivityIndicator />
-        <Text variant="muted">Loading archived exercises…</Text>
-      </View>
-    );
-  }
+  if (archived.isPending) return <LoadingView label="Loading archived exercises…" />;
   if (archived.isError) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background px-8">
-        <Text className="text-center">Couldn&apos;t load your archived exercises.</Text>
-        <Button variant="outline" accessibilityLabel="Try again" onPress={() => void archived.refetch()}>
-          <Text>Try again</Text>
-        </Button>
-      </View>
+      <ErrorView
+        message="Couldn't load your archived exercises."
+        onRetry={() => void archived.refetch()}
+      />
     );
   }
 
@@ -45,11 +36,7 @@ export default function ArchivedExercisesScreen() {
           Hidden from the library and swaps. Your programs and history still show them.
         </Text>
       }
-      ListEmptyComponent={
-        <Text variant="muted" className="px-5 py-6 text-center">
-          No archived exercises.
-        </Text>
-      }
+      ListEmptyComponent={<EmptyView className="py-6" message="No archived exercises." />}
       renderItem={({ item }) => (
         <ExerciseListItem
           exercise={item}

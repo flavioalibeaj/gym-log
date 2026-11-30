@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { WorkoutListItem } from '@/features/history/components/WorkoutListItem';
 import { useProgramHistory, useWorkoutHistory } from '@/features/history/queries';
-import { ErrorView, LoadingView } from '@/components/state-views';
+import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { usePendingWorkouts } from '@/features/workout/store';
 
 function openWorkout(id: string) {
@@ -49,7 +49,7 @@ export function WorkoutHistory({
   let empty: React.ReactNode;
   if (history.isPending && history.fetchStatus === 'paused') {
     empty = (
-      <Message text="You're offline. Your workouts show up here once you're back online." />
+      <EmptyView className="flex-1 py-12" message="You're offline. Your workouts show up here once you're back online." />
     );
   } else if (history.isPending) {
     empty = <LoadingView label="Loading your workouts…" />;
@@ -59,8 +59,9 @@ export function WorkoutHistory({
     );
   } else {
     empty = (
-      <Message
-        text={
+      <EmptyView
+        className="flex-1 py-12"
+        message={
           programId
             ? 'No workouts in this program yet.'
             : 'No workouts logged yet. Finished workouts show up here.'
@@ -111,16 +112,6 @@ export function WorkoutHistory({
         ) : undefined
       }
     />
-  );
-}
-
-function Message({ text }: { text: string }) {
-  return (
-    <View className="flex-1 items-center justify-center px-8 py-12">
-      <Text variant="muted" className="text-center">
-        {text}
-      </Text>
-    </View>
   );
 }
 
