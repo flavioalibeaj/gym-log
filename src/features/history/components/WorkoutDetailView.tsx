@@ -50,8 +50,8 @@ export function WorkoutDetailView({ workout }: { workout: WorkoutDetail }) {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerClassName="mx-auto w-full max-w-xl gap-4 px-5 pb-12 pt-5">
       <Stack.Screen options={{ title: workout.dayName }} />
+      {/* The day name is the header title, so it isn't repeated here. */}
       <View className="gap-1">
-        <Text variant="h3">{workout.dayName}</Text>
         <Text variant="muted">{when}</Text>
         {program ? <Text variant="muted">{program}</Text> : null}
         <Text variant="muted">{workoutDetails(workout)}</Text>
