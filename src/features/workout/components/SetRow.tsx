@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import type { TrackingType } from '@/features/exercises/schemas';
 import type { Profile } from '@/features/profile/api';
-import { formatDuration } from '@/features/workout/format';
+import { formatDuration, SET_TYPE_LABELS } from '@/features/workout/format';
 import {
   parseDecimalInput,
   parseDurationInput,
@@ -33,7 +33,6 @@ type SetRowProps = {
   onEditNote: () => void;
 };
 
-const SET_TYPE_LABELS: Record<SetType, string> = { warmup: 'Warm-up', working: 'Working', drop: 'Drop' };
 
 const WEIGHT_LABELS: Partial<Record<TrackingType, string>> = {
   weight_reps: 'weight',

@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { dashboardKeys } from '@/features/dashboard/queries';
 import { exerciseKeys } from '@/features/exercises/queries';
+import { historyKeys } from '@/features/history/queries';
 import { workoutService, WorkoutServiceError } from '@/features/workout/api';
 import { workoutKeys } from '@/features/workout/queries';
 import type { WorkoutStore } from '@/features/workout/store';
@@ -57,6 +58,7 @@ async function runSync(store: WorkoutStore, queryClient: QueryClient): Promise<S
       queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       queryClient.invalidateQueries({ queryKey: workoutKeys.all }),
       queryClient.invalidateQueries({ queryKey: exerciseKeys.recentlyUsed() }),
+      queryClient.invalidateQueries({ queryKey: historyKeys.all }),
     ]);
   }
   return result;

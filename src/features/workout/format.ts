@@ -1,5 +1,8 @@
 import type { TrackingType } from '@/features/exercises/schemas';
+import type { SetType } from '@/features/workout/schemas';
 import { formatWeight, type WeightUnit } from '@/features/workout/units';
+
+export const SET_TYPE_LABELS: Record<SetType, string> = { warmup: 'Warm-up', working: 'Working', drop: 'Drop' };
 
 /** The values of a logged set, as "Last time" and history show them. */
 export type SetValues = {
