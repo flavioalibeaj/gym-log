@@ -124,7 +124,7 @@ Friends have their own accounts, so each user can delete their account and all t
     - exercises the user opened recently, stored **on the device** (the last 10 per user, not synced), so the section is useful before any workout is logged.
   - the library grouped by muscle group
   - "New" button. When a search finds nothing, the app offers to create an exercise with that name.
-  - tap an exercise → detail: info, notes, history and chart (history and chart come in phase 7; until then the section is a placeholder)
+  - tap an exercise → detail: info, notes, history and chart (section 3.9)
 
 ### 3.5 Splits (templates)
 
@@ -336,6 +336,19 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - **Chart:** best set per session (heaviest weight, or estimated 1RM using the Epley formula), with toggles for total volume and reps.
   - **Time range:** 1M / 3M / 6M / All.
   - **List below the chart:** every session with all its sets and notes.
+- **Rules (decided in phase 7, `src/features/history/`):**
+  - **History tab** (4th tab): the workout list (newest first, 25 per page, program filter chips for programs that have workouts) with a **Programs** button. Tapping a program opens the list filtered by it (`history?programId=…`).
+  - Only completed workouts are shown. Completed workouts still on the phone (not synced yet) are included everywhere in history, marked **Not synced** in the list, and open from the phone.
+  - **Workout detail:** date and start time, program and week, duration, sets and skipped count; per exercise: planned sets × reps, "Swapped from X", **Skipped**, and every set with its markers (10f, 8?), "unsure", RIR, set type and note.
+  - **Program history:** active first, then finished, then saved copies. Active and finished show "Started <date> · N weeks"; saved copies show "Saved copy · N weeks". The count is completed workouts, plus unsynced ones on the phone.
+  - **Chart values per tracking type** (first one is the default):
+    - `weight_reps`: **Est. 1RM** (best set, Epley `w × (1 + reps/30)`, a single rep is the weight itself), **Heaviest**, **Volume** (Σ weight × reps), **Total reps**
+    - `bodyweight_reps`: Total reps, Added weight. `assisted_reps`: Total reps, Assistance.
+    - `time`: Longest set. `distance_time`: total Distance, Longest set.
+  - Failed sets count as `reps − 1` for est. 1RM, volume and reps (a failed single has no est. 1RM). Weight values are shown in the user's unit.
+  - **Hollow points:** for best-set values the point is hollow when the set that gave the value is unsure (on a tie a sure set wins); for volume and total reps when any set of the session is unsure. A legend explains it.
+  - The chart is drawn with `react-native-svg`: one point per session, x by date, with the highest/lowest value and the first/last date as labels. The time range filters both the chart and the list (default **All**). The list shows 10 sessions at a time (**Show more**); tapping one opens the workout.
+  - All reads are plain table selects under the existing RLS, no new RPCs or migrations. History is refreshed after every sync and cached on the phone like the rest of the app.
 
 ### 3.10 Offline & sync
 
@@ -361,7 +374,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
               (index, splits/, splits/new, splits/[templateId]/{index,edit,details,start},
                [programId]/{index,edit,schedule,duplicate}, day, slot, pick-exercise, saved)
   exercises   Library, exercise detail (notes, history, chart), new exercise, archived
-  history     Workouts list, workout detail, programs list
+  history     Workouts list (index, ?programId= filter), workout detail ([workoutId]), programs list (programs)
   settings    Settings, account, delete account, about
 workout/[id]  Active workout (full screen, outside tabs). id=new&dayId&week starts one.
 ```
