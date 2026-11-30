@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useExercises } from '@/features/exercises/queries';
-import { ErrorView, LoadingView, NotFoundView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView, NotFoundView } from '@/components/state-views';
 import { useActiveProgram } from '@/features/programs/queries';
 import { startWorkout } from '@/features/workout/actions';
 import { useLastTime } from '@/features/workout/queries';

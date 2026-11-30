@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { Program, Split } from '@/features/programs/api';
-import {
-  ErrorView,
-  LoadingView,
-  NotFoundView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView, NotFoundView } from '@/components/state-views';
 import { useProgram, useSplit } from '@/features/programs/queries';
 import { idParamSchema } from '@/features/programs/schemas';
 

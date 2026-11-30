@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ExercisePicker } from '@/features/programs/components/ExercisePicker';
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 import { pickExerciseParamsSchema } from '@/features/programs/schemas';
 
 export default function PickExerciseScreen() {

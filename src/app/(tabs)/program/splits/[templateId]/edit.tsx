@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { WithSplit } from '@/features/programs/components/Loaders';
 import { SplitBuilder } from '@/features/programs/components/SplitScreens';
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 
 export default function EditSplitScreen() {
   const { templateId } = useLocalSearchParams();

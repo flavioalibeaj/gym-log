@@ -9,7 +9,8 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import type { Program } from '@/features/programs/api';
 import { PlanExerciseSummary } from '@/features/programs/components/PlanExerciseRow';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import {
   useActivateProgram,
   useDeleteProgram,

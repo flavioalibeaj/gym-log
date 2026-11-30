@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { WorkoutListItem } from '@/features/history/components/WorkoutListItem';
 import { useProgramHistory, useWorkoutHistory } from '@/features/history/queries';
-import { ErrorView, LoadingView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView } from '@/components/state-views';
 import { usePendingWorkouts } from '@/features/workout/store';
 
 function openWorkout(id: string) {

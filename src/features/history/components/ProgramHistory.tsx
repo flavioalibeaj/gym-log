@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/text';
 import type { ProgramHistoryEntry } from '@/features/history/api';
 import { useProgramHistory } from '@/features/history/queries';
-import { ErrorView, LoadingView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView } from '@/components/state-views';
 import { formatDate, weeksLabel } from '@/features/programs/schedule';
 
 const STATUS_LABELS: Record<ProgramHistoryEntry['status'], string> = {

@@ -8,12 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import type { PlanDay, ProgramSummary, Split, SplitSummary } from '@/features/programs/api';
 import { PlanExerciseSummary } from '@/features/programs/components/PlanExerciseRow';
-import {
-  ErrorView,
-  errorMessage,
-  InlineError,
-  LoadingView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import {
   useAddSplitDay,
   useDeleteSplit,

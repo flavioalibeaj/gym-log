@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { WorkoutDetailScreen } from '@/features/history/components/WorkoutDetailView';
 import { workoutIdParamSchema } from '@/features/history/schemas';
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 
 export default function WorkoutDetailRoute() {
   const params = useLocalSearchParams<{ workoutId: string }>();

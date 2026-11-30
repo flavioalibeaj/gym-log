@@ -7,7 +7,8 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { FormField } from '@/features/auth/components/FormField';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { WEEK_CHOICES } from '@/features/programs/schedule';
 import {
   duplicateFormSchema,

@@ -9,13 +9,8 @@ import { MuscleGroupFilter } from '@/features/exercises/components/MuscleGroupFi
 import { useExercises, useMuscleGroups } from '@/features/exercises/queries';
 import { filterExercises } from '@/features/exercises/search';
 import type { PlanDay, PlanExercise } from '@/features/programs/api';
-import {
-  ErrorView,
-  errorMessage,
-  InlineError,
-  LoadingView,
-  NotFoundView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView, NotFoundView } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import {
   useAddPlanExercise,
   usePlan,

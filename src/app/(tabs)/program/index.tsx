@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ProgramView } from '@/features/programs/components/ProgramView';
-import { ErrorView, LoadingView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView } from '@/components/state-views';
 import { useActiveProgram, usePrograms } from '@/features/programs/queries';
 
 export default function ProgramScreen() {
