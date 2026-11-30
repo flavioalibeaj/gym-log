@@ -7,7 +7,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AuthProvider } from '@/features/auth/providers/AuthProvider';
@@ -26,6 +25,18 @@ export { AppErrorBoundary as ErrorBoundary } from '@/components/app-error-bounda
 
 function RootNavigator() {
   const { isAuthenticated, isLoading, isPasswordRecovery } = useAuth();
+
+  // Keep the native splash up while the session is restored, so the app opens straight
+  // on the right screen. After 3s show the "Restoring" screen instead of a stuck splash.
+  useEffect(() => {
+    const hide = () => void SplashScreen.hideAsync().catch(() => undefined);
+    if (!isLoading) {
+      hide();
+      return;
+    }
+    const timeout = setTimeout(hide, 3000);
+    return () => clearTimeout(timeout);
+  }, [isLoading]);
 
   if (isLoading) {
     return (
@@ -73,7 +84,6 @@ export default function RootLayout() {
         <ThemeSync />
         <WorkoutSyncProvider>
           <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-          <AnimatedSplashOverlay />
           <RootNavigator />
           <PortalHost />
         </WorkoutSyncProvider>
