@@ -165,7 +165,7 @@ If the app ever outgrows Gmail (about 500 emails/day) or emails land in spam oft
 4. `npx eas-cli@latest build --profile development --platform android`, install the APK from the link, then `npx expo start` and open the project in it.
 
 **B. Preview APK (what friends will install, see SPEC section 8)**
-1. Same login and `eas.json` steps as above, with a `preview` profile (`android.buildType: "apk"`). This is planned for phase 9, so it can wait until then.
+1. `eas.json` with the `preview` profile exists since phase 9. Follow the task "Set up EAS and build the first APK" below; that APK covers this check too.
 
 **C. Local build (needs Android Studio + SDK installed)**
 1. `npx expo run:android` with the phone connected by USB.
@@ -265,3 +265,84 @@ If the app ever outgrows Gmail (about 500 emails/day) or emails land in spam oft
 - [ ] Secure email change OFF
 - [ ] "Change Email Address" template shows `{{ .Token }}`, with no link
 - [ ] Email changed from the phone, and you signed in with the new address
+
+---
+
+## [ ] Set up EAS and build the first APK
+
+**Status:** Not blocked for the build itself. The friend test at the end needs the Gmail SMTP and the 6-digit code template tasks above.
+**Needed before:** Sharing the app with friends (phase 9, SPEC section 8).
+
+### Why this is needed
+
+- EAS builds the APK in the cloud and hosts the download link. It needs your Expo account, which only you can log in to.
+- `.env` isn't in git, so the cloud build can't see the Supabase URL and key. They're stored in EAS instead.
+- EAS Update (shipping JS changes without a reinstall) needs the project id that `eas init` creates.
+
+### Steps
+
+Run everything in the project folder.
+
+**1. Log in**
+```
+npx eas-cli@latest login
+```
+Create a free account at https://expo.dev/signup if you don't have one.
+
+**2. Create the EAS project**
+```
+npx eas-cli@latest init
+```
+- Accept creating the project `gym-log`.
+- It adds `extra.eas.projectId` (and maybe `owner`) to `app.json`.
+
+**3. Point EAS Update at the project**
+```
+npx eas-cli@latest update:configure
+```
+- It adds `updates.url` (`https://u.expo.dev/<projectId>`) to `app.json`. `runtimeVersion` is already set (`appVersion` policy); if it asks to change it, keep `appVersion`.
+- Commit the `app.json` change (`chore(eas): project id and updates url`), or tell Claude to.
+
+**4. Store the Supabase values in EAS**
+Copy the values from your local `.env`:
+```
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value <url from .env> --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value <key from .env> --environment preview --visibility plaintext
+```
+- Use `plaintext` or `sensitive`, **not** `secret`: `EXPO_PUBLIC_` values are bundled into the app and must be readable at build time. They're public anyway.
+- Never add the service role / secret key here.
+- Check with `npx eas-cli@latest env:list --environment preview`.
+
+**5. Build the APK**
+```
+npx eas-cli@latest build --profile preview --platform android
+```
+- The first time, let EAS generate the Android keystore (answer yes). EAS keeps it; always build from this same EAS project so new APKs install over old ones.
+- When it finishes (10–20 min), open the link or scan the QR code on your phone and install. Android asks to allow installs from the browser once.
+
+**6. Check the build on your phone**
+- The launcher shows "Gym Log" with the dumbbell icon; the splash is white (dark in dark mode) with no Expo logo.
+- Log in, start a workout, log a set, lock the phone: the rest notification arrives on time (also closes the rest-timer task above).
+
+**7. Test an update over the air**
+- Make a tiny visible JS change (or ask Claude for one), commit it, then:
+  ```
+  npx eas-cli@latest update --channel preview --environment preview --message "test update"
+  ```
+- Close the app fully and open it (the update downloads), close and open it again: the change shows.
+
+**8. Friend test** (needs Gmail SMTP + code templates)
+- Send the build link to a friend. They install, register with their own email, get the 6-digit code, and log a workout.
+
+### Rules for later
+
+- JS-only change → `eas update` (step 7).
+- New native library, plugin, permission, icon or splash change → bump `version` and `android.versionCode` in `app.json`, then build again (step 5).
+
+### Done when
+
+- [ ] `eas init` and `update:configure` done, `app.json` committed
+- [ ] Both `EXPO_PUBLIC_SUPABASE_*` variables set for `preview`
+- [ ] Preview APK installed on your phone from the link, icon and splash correct
+- [ ] An over-the-air update arrived
+- [ ] A friend installed the APK, created an account and logged a workout

@@ -382,6 +382,15 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - **v1 decision (phase 4):** program and split edits aren't queued. A failed save shows "You're offline. Check your connection and try again." Reading uses the query cache.
 - Show a small offline indicator and an unsynced-workouts count.
 
+### 3.11 App-wide states & accessibility (decided in phase 9)
+
+- **Shared state views** in `src/components/state-views.tsx`: `LoadingView` (spinner + label, also the accessibility label), `ErrorView` (message + **Try again**), `NotFoundView` (message + **Go back**), `EmptyView` (muted message + optional action) and `InlineError` (mutation errors). Screens use these instead of their own; small inline states inside a card (a note, a chart, a form field) stay inline but always have a label and a retry.
+- An offline query that is paused shows "You're offline…" without a retry: it resumes by itself once the connection is back.
+- **Root error boundary** (`ErrorBoundary` export in `src/app/_layout.tsx`, `src/components/app-error-boundary.tsx`): a render crash shows "Something went wrong" with **Try again** instead of a red or blank screen. Technical details only in development. Workouts in progress are in SQLite, so nothing logged is lost.
+- **Touch targets:** every `Button` size and `Input` is at least 44pt tall. The set row's −/+ buttons reach 44pt with `hitSlop` on their outer side. The F / ? toggles share a 64pt column, so each gets about 40pt (extra hit area only on the outer side, so they never steal each other's taps).
+- **Screen readers:** the rest timer only announces "Rest is over", not every second. A `Chip` without `selected` is a plain action (the "+N weeks" chips), so it isn't read as "not selected".
+- **Splash & icon:** dumbbell icon, white on `#0A0A0A`. The native splash (white, or `#0A0A0A` in dark mode) stays up until the session is restored, at most 3s, then the "Restoring your session…" screen shows.
+
 ## 4. Navigation
 
 ```
@@ -535,11 +544,14 @@ Build one phase at a time. At the end of each phase, typecheck, lint and test mu
 
 ## 8. Distribution (Android, private)
 
-- **Build:** an EAS build profile `preview` with `android.buildType: "apk"` and `distribution: "internal"`. Run `npx eas-cli@latest build --profile preview --platform android`. EAS returns a download link and QR code.
+- **App identity (phase 9):** name "Gym Log", Android package `com.gymlog.app` (permanent: a different package is a different app).
+- **Build:** `eas.json` profile `preview`: `distribution: "internal"`, `android.buildType: "apk"`, `channel: "preview"`, `environment: "preview"`. Run `npx eas-cli@latest build --profile preview --platform android`. EAS returns a download link and QR code.
+- **Config values:** `.env` isn't committed, so `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` live in EAS environment variables for the `preview` environment (visibility plain text or sensitive, never secret, since they ship in the app anyway). Builds and updates read them from there.
 - **Install:** send the link to friends. On first install, Android asks them to allow installs from that source (browser or file manager).
 - **Updates:**
-  - JavaScript/UI changes are shipped with **EAS Update** (`npx eas-cli@latest update --channel preview`). Installed apps download them on the next launch, with no reinstall.
-  - Changes that add native libraries need a new APK. Friends install it over the old one, and their data is kept because it lives in Supabase and the app's storage.
+  - JavaScript/UI changes are shipped with **EAS Update**: `npx eas-cli@latest update --channel preview --environment preview --message "<what changed>"`. Installed apps download it in the background on launch and use it from the next launch, with no reinstall.
+  - `runtimeVersion` uses the `appVersion` policy: an update only reaches APKs built with the same `version` in `app.json`.
+  - Changes that add or upgrade native libraries, or change native config (`app.json` plugins, permissions, icon, splash), need a new APK: **bump `version`** (e.g. 1.0.0 → 1.1.0) and `android.versionCode`, then build. Forgetting the bump would send a JS update to APKs that lack the native code. Friends install the new APK over the old one, and their data is kept because it lives in Supabase and the app's storage.
 - **Signing:** EAS manages the Android keystore. Always build with the same EAS project so new APKs install over old ones.
 - **Accounts:** every friend registers with their own email. Data is separated by RLS.
 - **Supabase free plan:** projects are paused after about a week with no activity. If that happens, restore the project from the Supabase dashboard.
