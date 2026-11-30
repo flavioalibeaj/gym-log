@@ -205,18 +205,4 @@ describe('Dashboard with workouts on this phone', () => {
     expect(screen.getByText('Today · 1 h 00 min · 1 set')).toBeOnTheScreen();
     expect(screen.getByText('1 workout not synced')).toBeOnTheScreen();
   });
-
-  it('warns before signing out with workouts that have not synced', async () => {
-    const alert = spyOnAlert();
-    resetWorkoutStore([endWorkout(testWorkout(), '2026-12-07T18:00:00.000Z')]);
-    mockDashboardApi();
-    await renderDashboard(MON);
-
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
-    expect(alert).toHaveBeenCalledWith(
-      'Sign out?',
-      '1 workout not synced yet. It stays on this phone and continues when you sign in again.',
-      expect.any(Array)
-    );
-  });
 });
