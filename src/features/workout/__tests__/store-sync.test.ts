@@ -46,6 +46,25 @@ describe('WorkoutStore', () => {
     expect(store.getSnapshot()).toHaveLength(1);
   });
 
+  it('removes every workout of a deleted account, and only that account', () => {
+    const db = createMemoryWorkoutDb();
+    const store = new WorkoutStore(db);
+    store.setUser('someone-else');
+    store.put(testWorkout({ id: 'other-1', userId: 'someone-else' }));
+    store.setUser(TEST_USER_ID);
+    store.put(testWorkout());
+    store.put(completed('workout-2', '2026-12-06T17:00:00.000Z'));
+
+    store.removeAllForUser(TEST_USER_ID);
+    expect(store.getSnapshot()).toEqual([]);
+    expect(new WorkoutStore(db).getSnapshot()).toEqual([]);
+
+    store.setUser(TEST_USER_ID);
+    expect(store.getSnapshot()).toEqual([]);
+    store.setUser('someone-else');
+    expect(store.getSnapshot().map((entry) => entry.workout.id)).toEqual(['other-1']);
+  });
+
   it('queues completed workouts and drops synced ones on the next start', () => {
     const db = createMemoryWorkoutDb();
     const store = new WorkoutStore(db);

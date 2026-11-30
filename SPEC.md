@@ -72,6 +72,16 @@ The app is for personal use and is shared privately with a few friends on **Andr
 
 Settings are stored per user in the `profiles` table, so they follow the account.
 
+**Rules (decided in phase 8, `src/features/profile/`, `src/features/account/`):**
+- **Settings tab** (5th tab). Every change is saved as soon as it's tapped (chips and switches, no Save button): it shows right away and is rolled back with a message if saving fails. Settings aren't queued offline: offline the change fails fast with "You're offline. Check your connection and try again."
+- **Choices:** default rest 30s–5:00 (30, 45, 60, 75, 90, 120, 150, 180, 240, 300 s); weight step 1 / 1.25 / 2.5 / 5 kg or 2.5 / 5 / 10 lb. The step is stored in the current unit, so changing the unit resets it to 2.5 kg / 5 lb.
+- **Default rest time** is the rest time of exercises added to a day (programs and custom splits). Template copies and existing exercises keep their own rest.
+- **Theme:** light / dark / system, applied with NativeWind's `colorScheme.set`. Signed out, or before the profile has loaded, the app follows the system. The profile is cached on the phone, so the chosen theme also applies offline after a restart.
+- **About** is a row in Settings showing the app version (`version` in `app.json`), not a separate screen.
+- **Account** screen (Settings → Account): email, Change password, Change email, Log out, Delete account. Log out moved here from the dashboard and keeps its warning about unsynced or in-progress workouts.
+- **Change password:** current password + new password + confirm. The app re-checks the current password by signing in again, then calls `updateUser({ password })`. A wrong current password, or the same password, is shown as a field error.
+- **Change email:** new email + password → the password is re-checked → `updateUser({ email })` emails a 6-digit code to the **new** address only ("Secure email change" is off) → `verifyOtp({ type: 'email_change' })`. Resend has the usual 60s cooldown. The email changes only once the code is entered.
+
 ### 3.3 Account deletion
 
 Friends have their own accounts, so each user can delete their account and all their data from inside the app. This also matches what both app stores require, if the app is ever published.
@@ -84,6 +94,14 @@ Friends have their own accounts, so each user can delete their account and all t
    - The function checks the caller's JWT, then calls `auth.admin.deleteUser(userId)` with the service role key. That key lives only in the Edge Function, never in the app.
    - All user tables reference `auth.users` with `on delete cascade`, so the data goes with it.
 5. The app clears the React Query cache and the local SQLite data, signs out and returns to the login screen.
+
+**Implementation (phase 8):**
+- `supabase/functions/delete-account/index.ts` uses `withSupabase({ auth: 'user' })` from `@supabase/server` (JWT check + CORS), with `verify_jwt` on. Body `{ password }`, validated with Zod.
+- The password is checked **on the server** by signing in with a fresh anonymous client, so a stolen session alone can't delete an account. Only then does it call `auth.admin.deleteUser` with the admin client from the function's environment.
+- Responses: `200 { deleted: true }`, `401 { error: 'invalid_password' }` (shown under the password field), `400 invalid_body`, `500 delete_failed`. The password and token are never logged.
+- The screen explains what is deleted (and warns when workouts on the phone haven't synced), asks for the password, and confirms once more in an alert.
+- After success the app removes this user's workouts from SQLite (`local_workouts`, including in-progress and unsynced ones) and their recently viewed exercises, then signs out **locally** (`signOut({ scope: 'local' })`, the server session is already gone). That clears the query cache and its saved copy, and the route guard shows the login screen. Other accounts on the same phone keep their data.
+- Tests: `supabase/tests/09_account_deletion.test.sql` checks that deleting the auth user removes the rows in every user table (the deferred exercise FKs included) and leaves other users and premade content alone. The function itself was tested end to end on the local stack (`npx supabase functions serve`): no session → 401, wrong password → 401 with nothing deleted, right password → every row and the auth user gone, other user untouched.
 
 **Only needed if the app is published to a store later** (see section 7):
 - **Apple (App Store Review Guideline 5.1.1(v)):** in-app deletion, which the flow above already covers.
@@ -141,7 +159,7 @@ Friends have their own accounts, so each user can delete their account and all t
   - an optional **set progression**, e.g. weeks 1–3: 3 sets, weeks 4–6: 4 sets, weeks 7+: 5 sets
 - **Custom splits:** the user can build their own template (days, exercises, sets, reps, rest). Only that user can see it. Built in phase 4:
   - **New split:** name, optional description, suggested weeks. Then the builder: add, rename, reorder (up/down buttons) and remove days, set a suggested weekday per day (optional), and edit each day's exercises with the same day editor as programs.
-  - New exercises in a day start at 3 × 8–12 with 90s rest; the user adjusts them afterwards.
+  - New exercises in a day start at 3 × 8–12 with the **default rest time** from Settings (90s unless changed); the user adjusts them afterwards.
   - A split needs at least one day before it can be started. In fixed-weekday mode, the start screen asks for a weekday for every day that has none.
   - **Delete split:** programs started from it keep working, but lose their template link, so they can't be reverted anymore.
   - Premade splits are read-only (RLS); the user customizes their program copy instead.
@@ -261,7 +279,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
   - **Start workout** / **Do it now** open `workout/new?dayId=…&week=…`, which creates the workout on the device and replaces itself with `workout/<id>`. While a workout is in progress, the today card says **Resume workout** and a **Resume / Discard** banner sits at the top (phase 6).
   - Completed workouts still on the device (not synced yet) count everywhere on the dashboard: done days, next in sequence and last session (`src/features/dashboard/local.ts`).
   - The offline indicator and the unsynced-workouts count sit under the date. Signing out with unsynced or in-progress workouts asks first; they stay on the phone for that account.
-  - **Sign out** stays at the bottom of the dashboard until Settings (phase 8).
+  - **Log out** lives in Settings → Account since phase 8 (no longer on the dashboard).
 
 ### 3.8 Active workout (most important screen)
 
@@ -375,7 +393,7 @@ Starting a split creates a **program**: the user's own copy that can be changed 
                [programId]/{index,edit,schedule,duplicate}, day, slot, pick-exercise, saved)
   exercises   Library, exercise detail (notes, history, chart), new exercise, archived
   history     Workouts list (index, ?programId= filter), workout detail ([workoutId]), programs list (programs)
-  settings    Settings, account, delete account, about
+  settings    Settings with About (index), account, change-password, change-email, delete-account
 workout/[id]  Active workout (full screen, outside tabs). id=new&dayId&week starts one.
 ```
 

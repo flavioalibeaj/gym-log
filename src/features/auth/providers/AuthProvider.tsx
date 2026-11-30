@@ -50,6 +50,8 @@ export type AuthContextValue = {
   verifySignUpCode: (email: string, token: string) => Promise<void>;
   resendSignUpCode: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Signs out on this device only (the account was deleted on the server). */
+  signOutLocally: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   verifyRecoveryCode: (email: string, token: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -161,6 +163,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       signOut: async () => {
         await authService.signOut();
+        queryClient.clear();
+        setSession(null);
+        setIsPasswordRecovery(false);
+        writeRecoveryPending(false);
+      },
+      signOutLocally: async () => {
+        await authService.signOutLocally();
         queryClient.clear();
         setSession(null);
         setIsPasswordRecovery(false);

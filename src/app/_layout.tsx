@@ -4,7 +4,6 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { colorScheme } from 'nativewind';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -12,6 +11,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { AuthProvider } from '@/features/auth/providers/AuthProvider';
+import { ThemeSync } from '@/features/profile/components/ThemeSync';
 import { WorkoutSyncProvider } from '@/features/workout/providers/WorkoutSyncProvider';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { persistOptions, queryClient } from '@/lib/queryClient';
@@ -21,10 +21,6 @@ import { verifySupabaseConnection } from '@/lib/verify-supabase-connection';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync();
-
-if (process.env.EXPO_OS !== 'web' || typeof window !== 'undefined') {
-  colorScheme.set('dark');
-}
 
 function RootNavigator() {
   const { isAuthenticated, isLoading, isPasswordRecovery } = useAuth();
@@ -72,6 +68,7 @@ export default function RootLayout() {
   const content = (
     <ThemeProvider value={NAV_THEME[theme]}>
       <AuthProvider>
+        <ThemeSync />
         <WorkoutSyncProvider>
           <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
           <AnimatedSplashOverlay />

@@ -12,6 +12,7 @@ function createStorage() {
     values,
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
   };
 }
 
@@ -46,6 +47,17 @@ describe('recentViewsStore', () => {
     recentViewsStore.record('user-1', 'a', at(1), storage);
 
     expect(recentViewsStore.read('user-2', storage)).toEqual([]);
+  });
+
+  it('clears one user without touching another', () => {
+    const storage = createStorage();
+    recentViewsStore.record('user-1', 'a', at(1), storage);
+    recentViewsStore.record('user-2', 'b', at(2), storage);
+
+    recentViewsStore.clear('user-1', storage);
+
+    expect(recentViewsStore.read('user-1', storage)).toEqual([]);
+    expect(recentViewsStore.read('user-2', storage)).toHaveLength(1);
   });
 
   it('ignores missing or corrupt data', () => {

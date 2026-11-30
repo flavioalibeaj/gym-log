@@ -1,6 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useProfile } from '@/features/profile/queries';
 import {
+  DEFAULT_SLOT,
   planService,
   programsService,
   splitsService,
@@ -305,12 +307,17 @@ export function useReorderDays(ref: PlanRef) {
   );
 }
 
+/** New exercises start at 3 × 8–12 with the user's default rest time (Settings). */
 export function useAddPlanExercise(ref: PlanRef) {
   const invalidate = useInvalidatePlan(ref.kind);
+  const { default_rest_seconds: restSeconds } = useProfile();
   return useMutation({
     mutationFn: ({ day, exerciseId }: { day: PlanDay; exerciseId: string }) => {
       const position = Math.max(-1, ...day.exercises.map((slot) => slot.position)) + 1;
-      return planService.addExercise(ref.kind, day.id, exerciseId, position);
+      return planService.addExercise(ref.kind, day.id, exerciseId, position, {
+        ...DEFAULT_SLOT,
+        restSeconds,
+      });
     },
     onSuccess: invalidate,
   });

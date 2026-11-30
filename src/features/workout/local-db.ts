@@ -27,6 +27,8 @@ export interface LocalWorkoutDb {
   remove(id: string): void;
   /** Removes every synced workout of the user. */
   pruneSynced(userId: string): void;
+  /** Removes every workout of the user, synced or not (account deleted). */
+  removeAllForUser(userId: string): void;
 }
 
 const SCHEMA_VERSION = 1;
@@ -96,6 +98,10 @@ export function createSqliteWorkoutDb(name = 'gymlog.db'): LocalWorkoutDb {
         userId
       );
     },
+
+    removeAllForUser(userId) {
+      open().runSync('delete from local_workouts where user_id = ?', userId);
+    },
   };
 }
 
@@ -151,6 +157,12 @@ export function createMemoryWorkoutDb(): LocalWorkoutDb & { rows: Map<string, st
       for (const [id, json] of rows) {
         const { entry } = JSON.parse(json) as { entry: StoredWorkout };
         if (entry.workout.userId === userId && entry.syncState === 'synced') rows.delete(id);
+      }
+    },
+    removeAllForUser(userId) {
+      for (const [id, json] of rows) {
+        const { entry } = JSON.parse(json) as { entry: StoredWorkout };
+        if (entry.workout.userId === userId) rows.delete(id);
       }
     },
   };
