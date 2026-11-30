@@ -54,7 +54,6 @@ export function EndOfProgramCard({ program }: { program: Program }) {
                   key={weeks}
                   label={`+${weeks}`}
                   accessibilityLabel={`Extend by ${weeksLabel(weeks)}`}
-                  selected={false}
                   disabled={busy}
                   onPress={() => extend.mutate(extendWeeks(program.total_weeks, weeks))}
                 />

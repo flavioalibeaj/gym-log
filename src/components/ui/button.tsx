@@ -39,11 +39,12 @@ const buttonVariants = cva(
         ),
         link: '',
       },
+      // Every size is at least 44pt tall (44×44 touch targets). `sm` only tightens padding.
       size: {
-        default: cn('h-10 px-4 py-2 sm:h-9', Platform.select({ web: 'has-[>svg]:px-3' })),
-        sm: cn('h-9 gap-1.5 rounded-md px-3 sm:h-8', Platform.select({ web: 'has-[>svg]:px-2.5' })),
-        lg: cn('h-11 rounded-md px-6 sm:h-10', Platform.select({ web: 'has-[>svg]:px-4' })),
-        icon: 'h-10 w-10 sm:h-9 sm:w-9',
+        default: cn('min-h-11 px-4 py-2', Platform.select({ web: 'has-[>svg]:px-3' })),
+        sm: cn('min-h-11 gap-1.5 rounded-md px-3', Platform.select({ web: 'has-[>svg]:px-2.5' })),
+        lg: cn('min-h-12 rounded-md px-6', Platform.select({ web: 'has-[>svg]:px-4' })),
+        icon: 'h-11 w-11',
       },
     },
     defaultVariants: {

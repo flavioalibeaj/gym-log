@@ -197,7 +197,6 @@ function ExtendCard({ program }: { program: Program }) {
                 key={weeks}
                 label={`+${weeks}`}
                 accessibilityLabel={`Add ${weeksLabel(weeks)}`}
-                selected={false}
                 disabled={setWeeks.isPending}
                 onPress={() => setWeeks.mutate(extendWeeks(program.total_weeks, weeks))}
               />
