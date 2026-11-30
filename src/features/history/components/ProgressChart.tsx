@@ -73,6 +73,7 @@ export function ProgressChart({
           ) : null}
         </View>
         <View
+          testID="progress-chart-plot"
           className="h-40 flex-1"
           onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
           {width > 0 ? (
