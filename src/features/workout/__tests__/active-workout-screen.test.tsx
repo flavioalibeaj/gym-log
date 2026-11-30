@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { ProgramsServiceError } from '@/features/programs/api';
 import { ActiveWorkout } from '@/features/workout/components/ActiveWorkout';
@@ -128,6 +128,92 @@ describe('ActiveWorkout', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Skip rest' }));
     expect(stored()?.rest).toBeNull();
     expect(cancelRestEnd).toHaveBeenCalledWith('notification-1');
+
+    // Tapping a done set again changes nothing and doesn't restart the rest.
+    const tick = screen.getByRole('checkbox', { name: 'Complete Barbell Bench Press set 1' });
+    const completedAt = stored()?.exercises[0].sets[0].completedAt;
+    await fireEvent.press(tick);
+    await fireEvent.press(tick);
+    expect(stored()?.exercises[0].sets[0].completedAt).toBe(completedAt);
+    expect(stored()?.rest).toBeNull();
+
+    // Its rest was skipped, so it's locked: a long press changes nothing.
+    await userEvent.setup().longPress(tick);
+    expect(stored()?.exercises[0].sets[0].completedAt).toBe(completedAt);
+  });
+
+  it('un-ticks a set only during its own rest', async () => {
+    resetWorkoutStore([testWorkout({}, LAST_SETS)]);
+    mockWorkoutApi({ lastSets: LAST_SETS });
+    await renderWorkout();
+    const user = userEvent.setup();
+    const tick = (n: number) => screen.getByRole('checkbox', { name: `Complete Barbell Bench Press set ${n}` });
+    const done = (n: number) => stored()?.exercises[0].sets[n - 1].completedAt ?? null;
+
+    // During its rest: a long press unticks it (and letting go doesn't re-tick it).
+    await fireEvent.press(tick(1));
+    await user.longPress(tick(1));
+    expect(done(1)).toBeNull();
+    expect(stored()?.rest).toBeNull();
+
+    // Set 2's tick replaces set 1's rest, so set 1 is locked.
+    await fireEvent.press(tick(1));
+    await fireEvent.press(tick(2));
+    await user.longPress(tick(1));
+    expect(done(1)).not.toBeNull();
+
+    // Skipping the rest locks set 2 too.
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip rest' }));
+    await user.longPress(tick(2));
+    expect(done(2)).not.toBeNull();
+  });
+
+  it('opens the sets of an exercise one at a time', async () => {
+    resetWorkoutStore([testWorkout({}, LAST_SETS)]);
+    mockWorkoutApi({ lastSets: LAST_SETS });
+    await renderWorkout();
+    const reps = (n: number) => screen.getByLabelText(`Barbell Bench Press set ${n} reps`);
+    const tick = (n: number) => screen.getByRole('checkbox', { name: `Complete Barbell Bench Press set ${n}` });
+
+    expect(reps(1)).toBeEnabled();
+    expect(reps(2)).toBeDisabled();
+    expect(tick(2)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add a note to Barbell Bench Press set 2' })).toBeDisabled();
+
+    await fireEvent.press(tick(1));
+    expect(reps(2)).toBeEnabled();
+    expect(reps(3)).toBeDisabled();
+    // A ticked set stays editable.
+    expect(reps(1)).toBeEnabled();
+  });
+
+  it('keeps every typed digit', async () => {
+    resetWorkoutStore([testWorkout()]);
+    mockWorkoutApi();
+    await renderWorkout();
+
+    const reps = screen.getByLabelText('Barbell Bench Press set 1 reps');
+    await userEvent.setup().type(reps, '12');
+    expect(reps.props.value).toBe('12');
+    expect(stored()?.exercises[0].sets[0].reps).toBe(12);
+  });
+
+  it('only ticks a set once its fields are filled in', async () => {
+    resetWorkoutStore([testWorkout()]);
+    mockWorkoutApi();
+    await renderWorkout();
+
+    const tick = screen.getByRole('checkbox', { name: 'Complete Barbell Bench Press set 1' });
+    await fireEvent.changeText(screen.getByLabelText('Barbell Bench Press set 1 reps'), '8');
+    await fireEvent.press(tick);
+    expect(stored()?.exercises[0].sets[0].completedAt).toBeNull();
+    expect(stored()?.rest).toBeNull();
+    expect(screen.getByText('Enter the weight to finish the set.')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Barbell Bench Press set 1 weight'), '0');
+    expect(screen.queryByText('Enter the weight to finish the set.')).toBeNull();
+    await fireEvent.press(tick);
+    expect(stored()?.exercises[0].sets[0].completedAt).not.toBeNull();
   });
 
   it('adds a note to a set', async () => {
@@ -135,11 +221,11 @@ describe('ActiveWorkout', () => {
     mockWorkoutApi();
     await renderWorkout();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Add a note to Barbell Bench Press set 2' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a note to Barbell Bench Press set 1' }));
     await fireEvent.changeText(screen.getByLabelText('Set note'), 'Grip slipped');
     await fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
 
-    await waitFor(() => expect(stored()?.exercises[0].sets[1].note).toBe('Grip slipped'));
+    await waitFor(() => expect(stored()?.exercises[0].sets[0].note).toBe('Grip slipped'));
   });
 
   it('skips an exercise and removes and adds sets', async () => {
@@ -204,6 +290,8 @@ describe('ActiveWorkout', () => {
     mockWorkoutApi();
     await renderWorkout();
 
+    await fireEvent.changeText(screen.getByLabelText('Barbell Bench Press set 1 weight'), '80');
+    await fireEvent.changeText(screen.getByLabelText('Barbell Bench Press set 1 reps'), '8');
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Complete Barbell Bench Press set 1' }));
     await fireEvent.press(screen.getByRole('button', { name: 'End workout' }));
     expect(screen.getByLabelText('Sets: 1')).toBeOnTheScreen();

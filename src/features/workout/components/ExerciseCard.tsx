@@ -10,7 +10,7 @@ import type { WorkoutActions } from '@/features/workout/actions';
 import { SetColumnsHeader, SetRow } from '@/features/workout/components/SetRow';
 import { formatSets } from '@/features/workout/format';
 import type { LocalExercise } from '@/features/workout/schemas';
-import type { LastTime } from '@/features/workout/session';
+import { isSetOpen, type LastTime } from '@/features/workout/session';
 
 type ExerciseCardProps = {
   exercise: LocalExercise;
@@ -18,6 +18,8 @@ type ExerciseCardProps = {
   note: string | undefined;
   profile: Profile;
   actions: WorkoutActions;
+  /** The set whose rest is running, the only one that can be un-ticked. */
+  untickableSetId: string | null;
   onSwap: (exercise: LocalExercise) => void;
   onEditNote: (exercise: LocalExercise, setId: string) => void;
 };
@@ -29,6 +31,7 @@ export function ExerciseCard({
   note,
   profile,
   actions,
+  untickableSetId,
   onSwap,
   onEditNote,
 }: ExerciseCardProps) {
@@ -82,6 +85,8 @@ export function ExerciseCard({
                 profile={profile}
                 onChange={(patch) => actions.updateSet(exercise.id, set.id, patch)}
                 onToggleComplete={() => actions.toggleSet(exercise.id, set.id)}
+                canUntick={set.id === untickableSetId}
+                locked={!isSetOpen(exercise, set.id)}
                 onEditNote={() => onEditNote(exercise, set.id)}
               />
             ))}

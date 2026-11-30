@@ -187,6 +187,7 @@ function WorkoutContent({ workout }: { workout: LocalWorkout }) {
             note={notes.data?.[item.exerciseId]}
             profile={profile}
             actions={actions}
+            untickableSetId={workout.rest?.setId ?? null}
             onSwap={setSwapping}
             onEditNote={(exercise, setId) => setNoteTarget({ exercise, setId })}
           />

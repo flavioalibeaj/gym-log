@@ -120,10 +120,23 @@ function mapExercise(
 export type SetPatch = Partial<Omit<LocalSet, 'id' | 'setNumber' | 'completedAt'>>;
 
 /** Changes a set's values. "f" needs at least one rep (database check). */
+/**
+ * Sets are done in order: a ticked set, or the first one not ticked yet. The
+ * rows after it can't be changed or ticked until the sets before are done.
+ */
+export function isSetOpen(exercise: LocalExercise, setId: string): boolean {
+  const set = exercise.sets.find((item) => item.id === setId);
+  if (!set) return false;
+  if (set.completedAt !== null) return true;
+  return exercise.sets.find((item) => item.completedAt === null)?.id === setId;
+}
+
 export function updateSet(workout: LocalWorkout, exerciseId: string, setId: string, patch: SetPatch) {
-  return mapExercise(workout, exerciseId, (exercise) => ({
-    ...exercise,
-    sets: exercise.sets.map((set) => {
+  const exercise = workout.exercises.find((item) => item.id === exerciseId);
+  if (!exercise || !isSetOpen(exercise, setId)) return workout;
+  return mapExercise(workout, exerciseId, (item) => ({
+    ...item,
+    sets: item.sets.map((set) => {
       if (set.id !== setId) return set;
       const next = { ...set, ...patch };
       if (next.reps === null || next.reps < 1) next.failedLastRep = false;
@@ -132,9 +145,42 @@ export function updateSet(workout: LocalWorkout, exerciseId: string, setId: stri
   }));
 }
 
+export type SetField = 'weight' | 'reps' | 'duration' | 'distance';
+
 /**
- * Ticks a set off (or un-ticks it). Completing a set starts the rest timer
- * with the exercise's rest time.
+ * The fields a set needs before it can be ticked, by tracking type (SPEC 3.1).
+ * A bodyweight set's added weight is optional. Zero counts as entered.
+ */
+export function missingSetFields(set: LocalSet, trackingType: LocalExercise['trackingType']): SetField[] {
+  const required: Record<LocalExercise['trackingType'], SetField[]> = {
+    weight_reps: ['weight', 'reps'],
+    bodyweight_reps: ['reps'],
+    assisted_reps: ['weight', 'reps'],
+    time: ['duration'],
+    distance_time: ['distance', 'duration'],
+  };
+  const values: Record<SetField, number | null> = {
+    weight: set.weightKg,
+    reps: set.reps,
+    duration: set.durationSeconds,
+    distance: set.distanceM,
+  };
+  return required[trackingType].filter((field) => values[field] === null);
+}
+
+/**
+ * A ticked set can be un-ticked only while the rest it started is running.
+ * Once that rest is over, skipped or replaced by another tick, the set is
+ * locked (its values stay editable). No rest time means no undo.
+ */
+export function canUntickSet(workout: LocalWorkout, setId: string, now: string): boolean {
+  const rest = workout.rest;
+  return !!rest && rest.setId === setId && Date.parse(rest.endsAt) > Date.parse(now);
+}
+
+/**
+ * Ticks a set off (or un-ticks it, see canUntickSet). Completing a set starts
+ * the rest timer with the exercise's rest time.
  */
 export function toggleSetComplete(
   workout: LocalWorkout,
@@ -147,6 +193,7 @@ export function toggleSetComplete(
   if (!exercise || !set) return workout;
 
   const completing = set.completedAt === null;
+  if (completing ? !isSetOpen(exercise, setId) : !canUntickSet(workout, setId, now)) return workout;
   const next = mapExercise(workout, exerciseId, (item) => ({
     ...item,
     // Logging a set un-skips the exercise.
@@ -154,13 +201,16 @@ export function toggleSetComplete(
     sets: item.sets.map((row) => (row.id === setId ? { ...row, completedAt: completing ? now : null } : row)),
   }));
 
-  if (!completing || exercise.restSeconds <= 0) return next;
+  // Un-ticking during the set's own rest: there's nothing to rest from.
+  if (!completing) return { ...next, rest: null };
+  if (exercise.restSeconds <= 0) return next;
   return {
     ...next,
     rest: {
       endsAt: new Date(Date.parse(now) + exercise.restSeconds * 1000).toISOString(),
       totalSeconds: exercise.restSeconds,
       notificationId: null,
+      setId,
     },
   };
 }
@@ -242,6 +292,7 @@ export function adjustRest(workout: LocalWorkout, deltaSeconds: number, now: str
       endsAt: new Date(endsAt).toISOString(),
       totalSeconds: Math.max(0, workout.rest.totalSeconds + deltaSeconds),
       notificationId: null,
+      setId: workout.rest.setId,
     },
   };
 }

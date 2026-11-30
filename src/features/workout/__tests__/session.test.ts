@@ -9,10 +9,14 @@ import {
 } from '@/features/workout/schemas';
 import {
   addSet,
+  canUntickSet,
+  clearRest,
   adjustRest,
   createWorkout,
+  isSetOpen,
   endWorkout,
   mergeLastTime,
+  missingSetFields,
   removeLastSet,
   setExerciseSkipped,
   swapExercise,
@@ -149,10 +153,31 @@ describe('logging', () => {
       endsAt: '2026-12-07T17:12:30.000Z',
       totalSeconds: 150,
       notificationId: null,
+      setId: bench.sets[0].id,
     });
 
+    // Un-ticking during its rest also ends the rest.
     const undone = toggleSetComplete(next, bench.id, bench.sets[0].id, NOW);
     expect(undone.exercises[0].sets[0].completedAt).toBeNull();
+    expect(undone.rest).toBeNull();
+  });
+
+  it('locks a set once its rest is over, skipped or replaced', () => {
+    const bench = testWorkout().exercises[0];
+    const [set1, set2] = bench.sets;
+    const ticked = toggleSetComplete(testWorkout(), bench.id, set1.id, NOW);
+    const restOver = '2026-12-07T17:12:30.000Z';
+
+    expect(canUntickSet(ticked, set1.id, NOW)).toBe(true);
+    expect(canUntickSet(ticked, set1.id, restOver)).toBe(false);
+    expect(toggleSetComplete(ticked, bench.id, set1.id, restOver)).toBe(ticked);
+    expect(canUntickSet(clearRest(ticked), set1.id, NOW)).toBe(false);
+
+    const next = toggleSetComplete(ticked, bench.id, set2.id, NOW);
+    expect(canUntickSet(next, set1.id, NOW)).toBe(false);
+    expect(canUntickSet(next, set2.id, NOW)).toBe(true);
+    // ±15s keeps the set it belongs to.
+    expect(adjustRest(next, 15, NOW).rest?.setId).toBe(set2.id);
   });
 
   it('adjusts and clears the rest', () => {
@@ -161,13 +186,29 @@ describe('logging', () => {
     expect(adjustRest(workout, -150, NOW).rest).toBeNull();
   });
 
+  it('opens the sets in order', () => {
+    const bench = testWorkout().exercises[0];
+    const [set1, set2] = bench.sets;
+    expect(updateSet(testWorkout(), bench.id, set2.id, { reps: 8 }).exercises[0].sets[1].reps).toBeNull();
+    expect(toggleSetComplete(testWorkout(), bench.id, set2.id, NOW).exercises[0].sets[1].completedAt).toBeNull();
+
+    const ticked = toggleSetComplete(testWorkout(), bench.id, set1.id, NOW);
+    expect(isSetOpen(ticked.exercises[0], set1.id)).toBe(true);
+    expect(isSetOpen(ticked.exercises[0], set2.id)).toBe(true);
+    expect(isSetOpen(ticked.exercises[0], bench.sets[2].id)).toBe(false);
+  });
+
   it('only allows "f" with at least one rep', () => {
     const workout = updateSet(testWorkout(), 'id-1', 'id-2', { reps: 0, failedLastRep: true });
     expect(workout.exercises[0].sets[0].failedLastRep).toBe(false);
   });
 
   it('adds and removes set rows', () => {
-    const filled = updateSet(testWorkout(), 'id-1', 'id-5', { weightKg: 90, reps: 5, failedLastRep: true });
+    const workout = testWorkout();
+    const sets = workout.exercises[0].sets.map((set, i) =>
+      i === 3 ? { ...set, weightKg: 90, reps: 5, failedLastRep: true } : set
+    );
+    const filled = { ...workout, exercises: [{ ...workout.exercises[0], sets }, ...workout.exercises.slice(1)] };
     const added = addSet(filled, 'id-1', idSequence('new'));
     const last = added.exercises[0].sets.at(-1);
     expect(last).toMatchObject({ id: 'new-1', setNumber: 5, weightKg: 90, reps: 5, failedLastRep: false });
@@ -193,6 +234,23 @@ describe('logging', () => {
 
     const back = swapExercise(swapped, 'id-1', testExercise({ id: 'ex-bench', name: 'Barbell Bench Press' }), undefined, idSequence('b'));
     expect(back.exercises[0].swappedFromExerciseId).toBeNull();
+  });
+});
+
+describe('missingSetFields', () => {
+  const set = testWorkout().exercises[0].sets[0];
+  const empty = { ...set, weightKg: null, reps: null, durationSeconds: null, distanceM: null };
+
+  it('asks for the fields of the tracking type', () => {
+    expect(missingSetFields(empty, 'weight_reps')).toEqual(['weight', 'reps']);
+    expect(missingSetFields(empty, 'bodyweight_reps')).toEqual(['reps']);
+    expect(missingSetFields(empty, 'assisted_reps')).toEqual(['weight', 'reps']);
+    expect(missingSetFields(empty, 'time')).toEqual(['duration']);
+    expect(missingSetFields(empty, 'distance_time')).toEqual(['distance', 'duration']);
+  });
+
+  it('counts zero as entered', () => {
+    expect(missingSetFields({ ...empty, weightKg: 0, reps: 0 }, 'weight_reps')).toEqual([]);
   });
 });
 

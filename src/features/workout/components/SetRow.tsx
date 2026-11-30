@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useRef, useState, type ComponentProps, type ComponentRef } from 'react';
+import { AccessibilityInfo, Pressable, View, type TextInput } from 'react-native';
 
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
@@ -15,7 +15,7 @@ import {
   type LocalSet,
   type SetType,
 } from '@/features/workout/schemas';
-import type { SetPatch } from '@/features/workout/session';
+import { missingSetFields, type SetField, type SetPatch } from '@/features/workout/session';
 import { formatWeight, fromDisplayWeight, toDisplayWeight } from '@/features/workout/units';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +26,10 @@ type SetRowProps = {
   profile: Profile;
   onChange: (patch: SetPatch) => void;
   onToggleComplete: () => void;
+  /** Only the set whose rest is running can be un-ticked (SPEC 3.8). */
+  canUntick: boolean;
+  /** A later set whose earlier sets aren't all ticked yet: shown, but nothing can be changed (SPEC 3.8). */
+  locked: boolean;
   onEditNote: () => void;
 };
 
@@ -51,11 +55,14 @@ export function SetRow({
   profile,
   onChange,
   onToggleComplete,
+  canUntick,
+  locked,
   onEditNote,
 }: SetRowProps) {
   const label = `${exerciseName} set ${set.setNumber}`;
   const unit = profile.unit;
   const done = set.completedAt !== null;
+  const untickable = done && canUntick;
 
   const [weightText, setWeightText] = useState(() =>
     set.weightKg === null ? '' : formatWeight(set.weightKg, unit)
@@ -68,6 +75,22 @@ export function SetRow({
     set.distanceM === null ? '' : String(set.distanceM / 1000)
   );
   const [rirText, setRirText] = useState(() => (set.rir === null ? '' : String(set.rir)));
+
+  // After a ✓ tap on an unfinished set: outline its empty fields until they're filled.
+  const [showMissing, setShowMissing] = useState(false);
+  const missing = showMissing ? missingSetFields(set, trackingType) : [];
+  const isMissing = (field: SetField) => missing.includes(field);
+
+  const complete = () => {
+    const fields = missingSetFields(set, trackingType);
+    if (fields.length > 0) {
+      setShowMissing(true);
+      AccessibilityInfo.announceForAccessibility(missingMessage(fields, trackingType));
+      return;
+    }
+    setShowMissing(false);
+    onToggleComplete();
+  };
 
   const usesWeight = trackingType in WEIGHT_LABELS;
   const usesReps = trackingType !== 'time' && trackingType !== 'distance_time';
@@ -132,13 +155,14 @@ export function SetRow({
         label={`${label} failed last rep`}
         text="F"
         active={set.failedLastRep}
-        disabled={!canFail}
+        disabled={locked || !canFail}
         onPress={() => onChange({ failedLastRep: !set.failedLastRep })}
       />
       <MarkerToggle
         label={`${label} unsure of reps`}
         text="?"
         active={set.repsUncertain}
+        disabled={locked}
         onPress={() => onChange({ repsUncertain: !set.repsUncertain })}
       />
     </View>
@@ -157,76 +181,93 @@ export function SetRow({
         <View className={cn(COLUMN_MAIN, 'flex-row items-center gap-1')}>
           {usesWeight ? (
             <>
-              <StepButton label={`${label} less weight`} text="−" onPress={() => stepWeight(-1)} />
-              <Input
+              <StepButton label={`${label} less weight`} text="−" disabled={locked} onPress={() => stepWeight(-1)} />
+              <SetInput
+                editable={!locked}
                 accessibilityLabel={`${label} ${WEIGHT_LABELS[trackingType]}`}
-                className={FIELD}
+                className={cn(FIELD, isMissing('weight') && MISSING)}
                 keyboardType="decimal-pad"
                 value={weightText}
                 onChangeText={changeWeight}
-                selectTextOnFocus
               />
-              <StepButton label={`${label} more weight`} text="+" onPress={() => stepWeight(1)} />
+              <StepButton label={`${label} more weight`} text="+" disabled={locked} onPress={() => stepWeight(1)} />
             </>
           ) : null}
           {usesDistance ? (
-            <Input
+            <SetInput
+              editable={!locked}
               accessibilityLabel={`${label} distance in km`}
-              className={FIELD}
+              className={cn(FIELD, isMissing('distance') && MISSING)}
               keyboardType="decimal-pad"
               value={distanceText}
               onChangeText={changeDistance}
-              selectTextOnFocus
             />
           ) : null}
           {trackingType === 'time' ? (
-            <Input
+            <SetInput
+              editable={!locked}
               accessibilityLabel={`${label} duration`}
-              className={FIELD}
+              className={cn(FIELD, isMissing('duration') && MISSING)}
               keyboardType="numbers-and-punctuation"
               placeholder="m:ss"
               value={durationText}
               onChangeText={changeDuration}
-              selectTextOnFocus
             />
           ) : null}
         </View>
 
         <View className={cn(COLUMN_SIDE, 'flex-row')}>
           {usesReps ? (
-            <Input
+            <SetInput
+              editable={!locked}
               accessibilityLabel={`${label} reps`}
-              className={FIELD}
+              className={cn(FIELD, isMissing('reps') && MISSING)}
               keyboardType="default"
               autoCapitalize="none"
               autoCorrect={false}
               value={repsText}
               onChangeText={changeReps}
-              selectTextOnFocus
             />
           ) : null}
           {trackingType === 'distance_time' ? (
-            <Input
+            <SetInput
+              editable={!locked}
               accessibilityLabel={`${label} duration`}
-              className={FIELD}
+              className={cn(FIELD, isMissing('duration') && MISSING)}
               keyboardType="numbers-and-punctuation"
               placeholder="m:ss"
               value={durationText}
               onChangeText={changeDuration}
-              selectTextOnFocus
             />
           ) : null}
         </View>
 
+        {/* Tapping only ticks: a second tap mustn't untick and restart the rest.
+            A done set is unticked with a long press, only during its own rest. Both handlers stay attached:
+            Pressable reads them on release, after the long press re-rendered the
+            row, so a swapped-in onPress would tick the set again right away. */}
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel={`Complete ${label}`}
-          accessibilityState={{ checked: done }}
-          onPress={onToggleComplete}
+          accessibilityState={{ checked: done, disabled: locked }}
+          disabled={locked}
+          accessibilityHint={untickable ? 'Long press to mark the set as not done' : undefined}
+          accessibilityActions={untickable ? [{ name: 'longpress', label: 'Mark as not done' }] : undefined}
+          onAccessibilityAction={(event) => {
+            if (untickable && event.nativeEvent.actionName === 'longpress') onToggleComplete();
+          }}
+          onPress={() => {
+            if (!done) complete();
+          }}
+          onLongPress={() => {
+            if (!done) complete();
+            else if (canUntick) onToggleComplete();
+          }}
           className={cn(
             COLUMN_DONE,
             'h-11 items-center justify-center rounded-md border',
-            done ? 'border-primary bg-primary' : 'border-input bg-background active:bg-accent'
+            done ? 'border-primary bg-primary' : 'border-input bg-background active:bg-accent',
+            locked && 'opacity-50'
           )}>
           <Text
             className={cn(
@@ -246,6 +287,7 @@ export function SetRow({
             label={set.note ? `${label} note: ${set.note}` : `Add a note to ${label}`}
             text={set.note ? `Note: ${set.note}` : '+ Note'}
             active={!!set.note}
+            disabled={locked}
             onPress={onEditNote}
           />
           {profile.show_rir ? (
@@ -253,13 +295,13 @@ export function SetRow({
               <Text variant="muted" className="text-sm">
                 RIR
               </Text>
-              <Input
+              <SetInput
+                editable={!locked}
                 accessibilityLabel={`${label} reps in reserve`}
                 className="h-11 w-11 px-1 text-center"
                 keyboardType="number-pad"
                 value={rirText}
                 onChangeText={changeRir}
-                selectTextOnFocus
               />
             </View>
           ) : null}
@@ -268,6 +310,7 @@ export function SetRow({
               label={`${label} set type: ${set.setType ? SET_TYPE_LABELS[set.setType] : 'none'}`}
               text={set.setType ? SET_TYPE_LABELS[set.setType] : 'Type'}
               active={set.setType !== null}
+              disabled={locked}
               onPress={cycleSetType}
             />
           ) : null}
@@ -275,8 +318,29 @@ export function SetRow({
         <View className={COLUMN_SIDE}>{markers}</View>
         <View className={COLUMN_DONE} />
       </View>
+
+      {missing.length > 0 ? (
+        <Text className="px-2 text-sm text-destructive">{missingMessage(missing, trackingType)}</Text>
+      ) : null}
     </View>
   );
+}
+
+const MISSING = 'border-destructive';
+
+const FIELD_NAMES: Record<SetField, string> = {
+  weight: 'weight',
+  reps: 'reps',
+  duration: 'time',
+  distance: 'distance',
+};
+
+/** "Enter the weight and reps to finish the set." */
+function missingMessage(fields: SetField[], trackingType: TrackingType) {
+  const names = fields.map((field) =>
+    field === 'weight' ? (WEIGHT_LABELS[trackingType] ?? FIELD_NAMES.weight) : FIELD_NAMES[field]
+  );
+  return `Enter the ${names.join(' and ')} to finish the set.`;
 }
 
 // Shared by the header and the rows, so the labels line up with the fields.
@@ -326,13 +390,42 @@ export function SetColumnsHeader({ trackingType, unit }: SetColumnsHeaderProps) 
   );
 }
 
-function StepButton({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
+/**
+ * A set field that selects its text when tapped, so a pre-filled value is
+ * typed over. Not `selectTextOnFocus`: on the new architecture that also
+ * re-selects after every keystroke, so typing "12" left just "2".
+ */
+function SetInput({ onFocus, ...props }: ComponentProps<typeof Input>) {
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  return (
+    <Input
+      {...props}
+      ref={ref}
+      onFocus={(event) => {
+        onFocus?.(event);
+        const length = props.value?.length ?? 0;
+        // After the tap has placed the cursor, or the selection is overwritten.
+        // (`?.()`: Jest's TextInput stand-in has no setSelection.)
+        requestAnimationFrame(() => ref.current?.setSelection?.(0, length));
+      }}
+    />
+  );
+}
+
+type StepButtonProps = { label: string; text: string; disabled: boolean; onPress: () => void };
+
+function StepButton({ label, text, disabled, onPress }: StepButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      className="h-11 w-9 items-center justify-center rounded-md bg-secondary active:bg-accent">
+      className={cn(
+        'h-11 w-9 items-center justify-center rounded-md bg-secondary active:bg-accent',
+        disabled && 'opacity-50'
+      )}>
       <Text className="text-lg font-semibold">{text}</Text>
     </Pressable>
   );
@@ -368,17 +461,20 @@ function MarkerToggle({ label, text, active, disabled, onPress }: MarkerTogglePr
   );
 }
 
-type SmallButtonProps = { label: string; text: string; active: boolean; onPress: () => void };
+type SmallButtonProps = { label: string; text: string; active: boolean; disabled: boolean; onPress: () => void };
 
-function SmallButton({ label, text, active, onPress }: SmallButtonProps) {
+function SmallButton({ label, text, active, disabled, onPress }: SmallButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       className={cn(
         'min-h-11 max-w-full justify-center rounded-full border px-3',
-        active ? 'border-primary/50 bg-primary/10' : 'border-border'
+        active ? 'border-primary/50 bg-primary/10' : 'border-border',
+        disabled && 'opacity-50'
       )}>
       <Text className="text-sm" numberOfLines={1}>
         {text}

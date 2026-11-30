@@ -64,6 +64,8 @@ export const restTimerSchema = z.object({
   /** The full rest length, for the progress bar. */
   totalSeconds: z.int().min(0),
   notificationId: z.string().nullable(),
+  /** The set whose tick started this rest: it can be un-ticked until the rest is over. Missing in older documents. */
+  setId: z.string().nullable().default(null),
 });
 export type RestTimer = z.infer<typeof restTimerSchema>;
 

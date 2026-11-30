@@ -30,10 +30,15 @@ const CHANNELS: Record<TimerAlert, { id: string; name: string; sound: string | n
   vibration: { id: 'rest-timer-vibration', name: 'Rest timer (vibration)', sound: null, vibrate: true },
 };
 
-let setUp: Promise<boolean> | null = null;
+let setUp: Promise<void> | null = null;
 
-/** Sets up the channels and the foreground handler, and asks for permission once. */
-export function prepareRestNotifications() {
+/**
+ * Sets up the channels and the foreground handler, and asks for permission
+ * once per launch. Resolves to whether notifications are allowed *now*: the
+ * permission is checked every time, so turning it on in Settings works
+ * without restarting the app.
+ */
+export async function prepareRestNotifications(): Promise<boolean> {
   setUp ??= (async () => {
     try {
       setNotificationHandler({
@@ -61,16 +66,21 @@ export function prepareRestNotifications() {
       }
 
       const current = await getPermissionsAsync();
-      let granted = current.granted;
-      if (!granted && current.canAskAgain) granted = (await requestPermissionsAsync()).granted;
-      if (granted) void ensureExactAlarms();
-      return granted;
+      if (!current.granted && current.canAskAgain) await requestPermissionsAsync();
     } catch (error) {
-      if (__DEV__) console.warn('[workout] Notifications are unavailable', error);
-      return false;
+      if (__DEV__) console.warn('[workout] Unable to set up notifications', error);
     }
   })();
-  return setUp;
+  await setUp;
+
+  try {
+    const { granted } = await getPermissionsAsync();
+    if (granted) void ensureExactAlarms();
+    return granted;
+  } catch (error) {
+    if (__DEV__) console.warn('[workout] Notifications are unavailable', error);
+    return false;
+  }
 }
 
 const EXACT_ALARM_ASKED_KEY = 'gymlog:exact-alarm-asked';
