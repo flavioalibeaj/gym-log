@@ -5,16 +5,18 @@ import { cn } from '@/lib/utils';
 
 type ChipProps = Omit<React.ComponentProps<typeof Pressable>, 'children'> & {
   label: string;
-  selected: boolean;
+  /** Leave out for a one-tap action chip (e.g. "+2 weeks"), so it isn't read as "not selected". */
+  selected?: boolean;
   textClassName?: string;
 };
 
-/** A toggleable pill. At least 44pt tall so it is easy to hit. */
+/** A toggleable pill, or an action pill without `selected`. At least 44pt tall. */
 export function Chip({ label, selected, className, textClassName, ...props }: ChipProps) {
+  const disabled = !!props.disabled;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={selected === undefined ? { disabled } : { selected, disabled }}
       className={cn(
         'min-h-11 items-center justify-center rounded-full border px-4',
         selected

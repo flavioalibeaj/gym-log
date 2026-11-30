@@ -1,15 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
+import { ErrorView, LoadingView, NotFoundView } from '@/components/state-views';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import { CustomExerciseActions } from '@/features/exercises/components/CustomExerciseActions';
@@ -32,14 +26,7 @@ export default function ExerciseDetailScreen() {
 }
 
 function NotFound() {
-  return (
-    <View className="flex-1 items-center justify-center gap-3 bg-background px-8">
-      <Text className="text-center">This exercise doesn&apos;t exist anymore.</Text>
-      <Button variant="outline" accessibilityLabel="Go back" onPress={() => router.back()}>
-        <Text>Go back</Text>
-      </Button>
-    </View>
-  );
+  return <NotFoundView message="This exercise doesn't exist anymore." />;
 }
 
 function ExerciseDetail({ id }: { id: string }) {
@@ -57,26 +44,11 @@ function ExerciseDetail({ id }: { id: string }) {
     recordView(id);
   }, [canRecord, id, recordView]);
 
-  if (exercise.isPending) {
-    return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background">
-        <ActivityIndicator />
-        <Text variant="muted">Loading exercise…</Text>
-      </View>
-    );
-  }
+  if (exercise.isPending) return <LoadingView label="Loading exercise…" />;
 
   if (exercise.isError) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-background px-8">
-        <Text className="text-center">Couldn&apos;t load this exercise.</Text>
-        <Button
-          variant="outline"
-          accessibilityLabel="Try again"
-          onPress={() => void exercise.refetch()}>
-          <Text>Try again</Text>
-        </Button>
-      </View>
+      <ErrorView message="Couldn't load this exercise." onRetry={() => void exercise.refetch()} />
     );
   }
 

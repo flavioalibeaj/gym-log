@@ -8,7 +8,8 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { useFinishProgram } from '@/features/dashboard/queries';
 import type { Program } from '@/features/programs/api';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { useSetTotalWeeks } from '@/features/programs/queries';
 import { EXTEND_CHOICES, extendWeeks, weeksLabel } from '@/features/programs/schedule';
 import { MAX_WEEKS } from '@/features/programs/schemas';
@@ -53,7 +54,6 @@ export function EndOfProgramCard({ program }: { program: Program }) {
                   key={weeks}
                   label={`+${weeks}`}
                   accessibilityLabel={`Extend by ${weeksLabel(weeks)}`}
-                  selected={false}
                   disabled={busy}
                   onPress={() => extend.mutate(extendWeeks(program.total_weeks, weeks))}
                 />

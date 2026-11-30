@@ -8,12 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
 import type { PlanDay, ProgramSummary, Split, SplitSummary } from '@/features/programs/api';
 import { PlanExerciseSummary } from '@/features/programs/components/PlanExerciseRow';
-import {
-  ErrorView,
-  errorMessage,
-  InlineError,
-  LoadingView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import {
   useAddSplitDay,
   useDeleteSplit,
@@ -77,13 +73,16 @@ export function SplitList() {
           {section.title}
         </Text>
       )}
-      renderSectionFooter={({ section }) =>
-        section.key === 'own' && section.data.length === 0 ? (
+      renderSectionFooter={({ section }) => {
+        if (section.data.length > 0) return null;
+        return (
           <Text variant="muted" className="px-5">
-            You haven&apos;t built a split yet. Tap New split to build your own.
+            {section.key === 'own'
+              ? 'You haven’t built a split yet. Tap New split to build your own.'
+              : 'No premade splits right now. Pull down to refresh.'}
           </Text>
-        ) : null
-      }
+        );
+      }}
       renderItem={({ item }) => <SplitRow split={item} />}
     />
   );
@@ -209,7 +208,7 @@ export function SplitPreview({ split }: { split: Split }) {
       {isOwn ? (
         <View className="gap-3">
           <InlineError
-            message={remove.isError ? errorMessage(remove.error, 'Unable to delete the split.') : null}
+            message={remove.isError ? errorMessage(remove.error, 'Unable to delete the split. Try again.') : null}
           />
           <View className="flex-row gap-3">
             <Button

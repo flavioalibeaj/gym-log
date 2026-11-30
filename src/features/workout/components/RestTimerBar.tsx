@@ -26,7 +26,8 @@ export function RestTimerBar({ rest, onAdjust, onSkip }: RestTimerBarProps) {
         <Text
           className="flex-1 text-lg font-semibold"
           accessibilityRole="timer"
-          accessibilityLiveRegion="polite"
+          // Only announce the end: a live region on the ticking countdown is read out every second.
+          accessibilityLiveRegion={over ? 'polite' : 'none'}
           accessibilityLabel={over ? 'Rest is over' : `Rest, ${formatCountdown(remaining)} left`}>
           {label}
         </Text>

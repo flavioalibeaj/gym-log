@@ -9,7 +9,8 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import type { Program } from '@/features/programs/api';
 import { PlanExerciseSummary } from '@/features/programs/components/PlanExerciseRow';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import {
   useActivateProgram,
   useDeleteProgram,
@@ -196,7 +197,6 @@ function ExtendCard({ program }: { program: Program }) {
                 key={weeks}
                 label={`+${weeks}`}
                 accessibilityLabel={`Add ${weeksLabel(weeks)}`}
-                selected={false}
                 disabled={setWeeks.isPending}
                 onPress={() => setWeeks.mutate(extendWeeks(program.total_weeks, weeks))}
               />
@@ -279,9 +279,12 @@ function InactiveActions({ program }: { program: Program }) {
     let current;
     try {
       current = await findActiveProgram();
-    } catch {
+    } catch (error) {
       activate.reset();
-      Alert.alert('Unable to activate', "You're offline or something went wrong. Try again.");
+      Alert.alert(
+        'Unable to activate',
+        errorMessage(error, 'Unable to activate the program. Try again.')
+      );
       return;
     }
     if (!current) {

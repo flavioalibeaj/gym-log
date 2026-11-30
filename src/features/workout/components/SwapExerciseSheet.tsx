@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 
+import { EmptyView } from '@/components/state-views';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import type { Exercise } from '@/features/exercises/api';
@@ -56,9 +57,12 @@ export function SwapExerciseSheet({ exercise, onChoose, onClose }: SwapExerciseS
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="pb-8"
         ListEmptyComponent={
-          <Text variant="muted" className="px-5 py-6 text-center">
-            {empty}
-          </Text>
+          <EmptyView
+            className="py-6"
+            message={empty}
+            actionLabel={exercises.isError ? 'Try again' : undefined}
+            onAction={exercises.isError ? () => void exercises.refetch() : undefined}
+          />
         }
         renderItem={({ item }) => (
           <ExerciseListItem

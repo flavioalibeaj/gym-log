@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ExerciseSlotEditor } from '@/features/programs/components/ExerciseSlotForm';
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 import { slotRefSchema } from '@/features/programs/schemas';
 
 export default function SlotScreen() {

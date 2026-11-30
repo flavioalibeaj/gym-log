@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, SectionList, View } from 'react-native';
+import { Pressable, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { EmptyView, ErrorView, LoadingView } from '@/components/state-views';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
@@ -91,51 +92,33 @@ type LibraryBodyProps = {
 };
 
 function LibraryBody({ library, query, onCreate, onOpen }: LibraryBodyProps) {
-  if (library.isPending) {
-    return (
-      <View className="flex-1 items-center justify-center gap-3">
-        <ActivityIndicator />
-        <Text variant="muted">Loading exercises…</Text>
-      </View>
-    );
-  }
+  if (library.isPending) return <LoadingView label="Loading exercises…" />;
 
   if (library.isError) {
-    return (
-      <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Text className="text-center">Couldn&apos;t load the exercises.</Text>
-        <Button variant="outline" accessibilityLabel="Try again" onPress={library.refetch}>
-          <Text>Try again</Text>
-        </Button>
-      </View>
-    );
+    return <ErrorView message="Couldn't load the exercises." onRetry={library.refetch} />;
   }
 
   if (library.totalCount === 0) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Text className="text-center">No exercises yet.</Text>
-        <Button accessibilityLabel="Create an exercise" onPress={onCreate}>
-          <Text>Create an exercise</Text>
-        </Button>
-      </View>
+      <EmptyView
+        className="flex-1"
+        message="No exercises yet."
+        actionLabel="Create an exercise"
+        onAction={onCreate}
+      />
     );
   }
 
   if (library.matchCount === 0) {
     const name = query.trim();
     return (
-      <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Text className="text-center">
-          {name ? `No exercises match “${name}”.` : 'No exercises in this muscle group.'}
-        </Text>
-        <Button
-          variant="outline"
-          accessibilityLabel={name ? `Create ${name}` : 'Create an exercise'}
-          onPress={onCreate}>
-          <Text>{name ? `Create “${name}”` : 'Create an exercise'}</Text>
-        </Button>
-      </View>
+      <EmptyView
+        className="flex-1"
+        message={name ? `No exercises match “${name}”.` : 'No exercises in this muscle group.'}
+        actionLabel={name ? `Create “${name}”` : 'Create an exercise'}
+        actionAccessibilityLabel={name ? `Create ${name}` : 'Create an exercise'}
+        onAction={onCreate}
+      />
     );
   }
 

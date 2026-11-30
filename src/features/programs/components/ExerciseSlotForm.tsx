@@ -9,13 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { FormField } from '@/features/auth/components/FormField';
 import type { PlanExercise } from '@/features/programs/api';
-import {
-  ErrorView,
-  errorMessage,
-  InlineError,
-  LoadingView,
-  NotFoundView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView, NotFoundView } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { usePlan, useUpdatePlanExercise } from '@/features/programs/queries';
 import {
   exerciseSlotFormSchema,

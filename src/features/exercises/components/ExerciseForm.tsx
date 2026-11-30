@@ -128,7 +128,10 @@ export function ExerciseForm({
           render={({ field: { onChange, value } }) => (
             <FormField label="Muscle group" error={errors.muscleGroupId?.message}>
               {muscleGroups.isPending ? (
-                <ActivityIndicator className="self-start" />
+                <ActivityIndicator
+                  className="self-start"
+                  accessibilityLabel="Loading muscle groups"
+                />
               ) : muscleGroups.isError ? (
                 <View className="gap-2">
                   <Text className="text-sm text-destructive">

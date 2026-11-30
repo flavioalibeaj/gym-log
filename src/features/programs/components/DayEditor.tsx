@@ -10,13 +10,8 @@ import { Text } from '@/components/ui/text';
 import { FormField } from '@/features/auth/components/FormField';
 import type { PlanDay, PlanExercise } from '@/features/programs/api';
 import { EditablePlanExerciseRow } from '@/features/programs/components/PlanExerciseRow';
-import {
-  ErrorView,
-  errorMessage,
-  InlineError,
-  LoadingView,
-  NotFoundView,
-} from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView, NotFoundView } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { WeekdayPicker } from '@/features/programs/components/WeekdayPicker';
 import {
   usePlan,

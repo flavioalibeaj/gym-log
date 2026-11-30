@@ -14,7 +14,7 @@ import {
 } from '@/features/profile/components/SettingRows';
 import { useProfileQuery, useUpdateProfile } from '@/features/profile/queries';
 import { REST_OPTIONS, WEIGHT_STEP_OPTIONS } from '@/features/profile/schemas';
-import { ErrorView, InlineError, LoadingView } from '@/features/programs/components/StateViews';
+import { ErrorView, InlineError, LoadingView } from '@/components/state-views';
 import { restLabel } from '@/features/programs/schedule';
 
 const UNIT_OPTIONS = [

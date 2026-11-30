@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 import { ActiveWorkout } from '@/features/workout/components/ActiveWorkout';
 import { StartWorkout } from '@/features/workout/components/StartWorkout';
 import { workoutParamsSchema } from '@/features/workout/schemas';

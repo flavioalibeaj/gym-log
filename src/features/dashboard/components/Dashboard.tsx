@@ -12,7 +12,7 @@ import { useInProgressWorkout } from '@/features/dashboard/hooks/useInProgressWo
 import { useTodayPlan } from '@/features/dashboard/hooks/useTodayPlan';
 import type { DashboardPlan } from '@/features/dashboard/today';
 import type { Program } from '@/features/programs/api';
-import { ErrorView, LoadingView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView } from '@/components/state-views';
 import { useActiveProgram } from '@/features/programs/queries';
 import { formatDate } from '@/features/programs/schedule';
 import { SyncStatus } from '@/features/workout/components/SyncStatus';

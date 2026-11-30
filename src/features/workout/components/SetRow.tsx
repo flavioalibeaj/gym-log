@@ -153,6 +153,7 @@ export function SetRow({
       <MarkerToggle
         label={`${label} failed last rep`}
         text="F"
+        side="left"
         active={set.failedLastRep}
         disabled={locked || !canFail}
         onPress={() => onChange({ failedLastRep: !set.failedLastRep })}
@@ -160,6 +161,7 @@ export function SetRow({
       <MarkerToggle
         label={`${label} unsure of reps`}
         text="?"
+        side="right"
         active={set.repsUncertain}
         disabled={locked}
         onPress={() => onChange({ repsUncertain: !set.repsUncertain })}
@@ -180,7 +182,7 @@ export function SetRow({
         <View className={cn(COLUMN_MAIN, 'flex-row items-center gap-1')}>
           {usesWeight ? (
             <>
-              <StepButton label={`${label} less weight`} text="−" disabled={locked} onPress={() => stepWeight(-1)} />
+              <StepButton label={`${label} less weight`} text="−" side="left" disabled={locked} onPress={() => stepWeight(-1)} />
               <SetInput
                 editable={!locked}
                 accessibilityLabel={`${label} ${WEIGHT_LABELS[trackingType]}`}
@@ -189,7 +191,7 @@ export function SetRow({
                 value={weightText}
                 onChangeText={changeWeight}
               />
-              <StepButton label={`${label} more weight`} text="+" disabled={locked} onPress={() => stepWeight(1)} />
+              <StepButton label={`${label} more weight`} text="+" side="right" disabled={locked} onPress={() => stepWeight(1)} />
             </>
           ) : null}
           {usesDistance ? (
@@ -411,9 +413,16 @@ function SetInput({ onFocus, ...props }: ComponentProps<typeof Input>) {
   );
 }
 
-type StepButtonProps = { label: string; text: string; disabled: boolean; onPress: () => void };
+type StepButtonProps = {
+  label: string;
+  text: string;
+  /** Which outer side gets the extra hit area (the gap to the next column), so it reaches 44pt. */
+  side: 'left' | 'right';
+  disabled: boolean;
+  onPress: () => void;
+};
 
-function StepButton({ label, text, disabled, onPress }: StepButtonProps) {
+function StepButton({ label, text, side, disabled, onPress }: StepButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -421,6 +430,7 @@ function StepButton({ label, text, disabled, onPress }: StepButtonProps) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={side === 'left' ? { left: 8 } : { right: 8 }}
       className={cn(
         'h-11 w-9 items-center justify-center rounded-md bg-secondary active:bg-accent',
         disabled && 'opacity-50'
@@ -433,13 +443,15 @@ function StepButton({ label, text, disabled, onPress }: StepButtonProps) {
 type MarkerToggleProps = {
   label: string;
   text: string;
+  /** The outer side gets most of the extra hit area, so the two toggles never overlap. */
+  side: 'left' | 'right';
   active: boolean;
   disabled?: boolean;
   onPress: () => void;
 };
 
 /** F / ? rep markers (SPEC 3.8): small toggles next to the reps field, always visible. */
-function MarkerToggle({ label, text, active, disabled, onPress }: MarkerToggleProps) {
+function MarkerToggle({ label, text, side, active, disabled, onPress }: MarkerToggleProps) {
   return (
     <Pressable
       accessibilityRole="switch"
@@ -447,7 +459,7 @@ function MarkerToggle({ label, text, active, disabled, onPress }: MarkerTogglePr
       accessibilityState={{ checked: active, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={{ left: 4, right: 4 }}
+      hitSlop={side === 'left' ? { left: 8, right: 2 } : { left: 2, right: 10 }}
       className={cn(
         'h-11 w-[30px] items-center justify-center rounded-md border',
         active ? 'border-primary bg-primary' : 'border-input bg-background',

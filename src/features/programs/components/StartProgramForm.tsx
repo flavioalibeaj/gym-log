@@ -11,7 +11,8 @@ import { FormField } from '@/features/auth/components/FormField';
 import { ChoiceChips } from '@/features/exercises/components/ChoiceChips';
 import type { Split } from '@/features/programs/api';
 import { StartDatePicker } from '@/features/programs/components/StartDatePicker';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { WeekdayPicker } from '@/features/programs/components/WeekdayPicker';
 import { useFindActiveProgram, useStartProgram } from '@/features/programs/queries';
 import {

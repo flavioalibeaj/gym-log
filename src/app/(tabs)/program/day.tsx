@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { DayEditor } from '@/features/programs/components/DayEditor';
-import { NotFoundView } from '@/features/programs/components/StateViews';
+import { NotFoundView } from '@/components/state-views';
 import { dayRefSchema } from '@/features/programs/schemas';
 
 export default function DayScreen() {

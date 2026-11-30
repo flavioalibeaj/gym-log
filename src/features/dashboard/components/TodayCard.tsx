@@ -10,7 +10,8 @@ import type { InProgressWorkout } from '@/features/dashboard/hooks/useInProgress
 import { useSkipDay } from '@/features/dashboard/queries';
 import type { MissedDay, TodayWorkout } from '@/features/dashboard/today';
 import type { PlanDay } from '@/features/programs/api';
-import { errorMessage, InlineError } from '@/features/programs/components/StateViews';
+import { InlineError } from '@/components/state-views';
+import { errorMessage } from '@/features/programs/errors';
 import { parseIsoDate, setsForWeek, setsRepsLabel, WEEKDAY_NAMES } from '@/features/programs/schedule';
 
 type TodayCardProps = {

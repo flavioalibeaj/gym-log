@@ -10,7 +10,7 @@ import type { HistoryExercise, WorkoutDetail } from '@/features/history/api';
 import { SetLines } from '@/features/history/components/SetLines';
 import { workoutDetails } from '@/features/history/components/WorkoutListItem';
 import { useWorkoutDetail } from '@/features/history/queries';
-import { ErrorView, LoadingView, NotFoundView } from '@/features/programs/components/StateViews';
+import { ErrorView, LoadingView, NotFoundView } from '@/components/state-views';
 import { useProfile } from '@/features/profile/queries';
 import { formatClock } from '@/features/workout/format';
 import type { WeightUnit } from '@/features/workout/units';
