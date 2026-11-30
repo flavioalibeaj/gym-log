@@ -50,7 +50,8 @@
         {
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
