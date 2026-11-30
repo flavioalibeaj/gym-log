@@ -180,3 +180,88 @@ If the app ever outgrows Gmail (about 500 emails/day) or emails land in spam oft
 
 - [ ] A build of this app is installed on the phone
 - [ ] The rest notification arrives on time with the phone locked
+
+---
+
+## [ ] Deploy the delete-account Edge Function
+
+**Status:** Not blocked.
+**Needed before:** Deleting an account from the app on the real project (phase 8). Until it's deployed, **Delete account** shows "Your account couldn't be deleted. Try again."
+
+### Why this is needed
+
+- Deleting a user needs the service role (secret) key. That key must never be in the app, so the deletion runs in a Supabase Edge Function (`supabase/functions/delete-account/`).
+- Edge Functions in the repo don't reach the real project by themselves. They have to be deployed once, and again after every change to the function.
+
+### Steps
+
+**1. Deploy**
+- Run this in the project folder:
+  ```
+  npx supabase functions deploy delete-account
+  ```
+  - On CLI v3, `functions deploy` always targets the linked project, so it doesn't need `--remote`.
+  - If it complains about Docker, add `--use-api` (the bundle is then built on Supabase's servers).
+- The function reads `SUPABASE_URL` and the API keys from the environment Supabase gives every function. You don't set any secrets yourself.
+
+**2. Check it in the dashboard**
+- Supabase Dashboard → **Edge Functions** → `delete-account` exists.
+- **Verify JWT** is **on** (the default; `supabase/config.jsonc` sets `verify_jwt: true`).
+
+**3. Test it on the phone with a throwaway account**
+- Register a test account (a Supabase team address works without Gmail SMTP), start a program, log a workout, save a note and create a custom exercise.
+- Settings → Account → **Delete account**:
+  - Enter a wrong password → "That password is incorrect." under the field, and nothing is deleted.
+  - Enter the right password → confirm → you land on the login screen.
+- Signing in with that account now fails.
+- Dashboard → **Authentication → Users**: the user is gone.
+- Dashboard → **Table Editor**: no rows with that user's id in `profiles`, `exercises` (custom), `exercise_notes`, `split_templates`, `programs` or `workouts`.
+
+### Done when
+
+- [ ] `delete-account` deployed, Verify JWT on
+- [ ] Wrong password is rejected and nothing is deleted
+- [ ] A test account deleted from the phone, with its auth user and data gone
+
+---
+
+## [ ] Set up email change with a 6-digit code
+
+**Status:** Not blocked, but codes only reach Supabase team addresses until Gmail SMTP is set up (task above).
+**Needed before:** Settings → Account → **Change email** on the real project (phase 8).
+
+### Why this is needed
+
+- The app asks for a 6-digit code sent to the **new** address. The Supabase dashboard templates send a link by default, and "Secure email change" also asks the **old** address to confirm, which the app doesn't support.
+- `supabase/config.jsonc` and `supabase/templates/email_change.html` only change the **local** stack.
+
+### Steps
+
+**1. Turn off "Secure email change"**
+- Supabase Dashboard → **Authentication** → **Sign In / Providers** → **Email**.
+- Turn **Secure email change** **OFF**. Then only the new address has to confirm. The app always asks for the password before changing the email.
+- Click **Save**.
+
+**2. Edit the "Change email address" template**
+- **Authentication** → **Emails** → **Templates** → **Change Email Address**.
+- **Subject:** `Your Gym Log email change code`
+- **Message body:** delete everything (including `{{ .ConfirmationURL }}`) and paste:
+  ```html
+  <h2>Confirm your new email</h2>
+  <p>Your Gym Log code is:</p>
+  <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">{{ .Token }}</p>
+  <p>Enter it in the app to change your email to {{ .NewEmail }}. It expires in 1 hour.</p>
+  <p>If you didn't ask to change your email, you can ignore this email.</p>
+  ```
+- Click **Save**.
+
+**3. Test it on the phone**
+- Settings → Account → **Change email** → enter a new address (a team address while Gmail SMTP isn't set up) and your password → **Send code**.
+- The email arrives at the **new** address with a 6-digit code. The old address gets nothing.
+- Enter the code → "Email changed". Log out and sign in with the new address.
+
+### Done when
+
+- [ ] Secure email change OFF
+- [ ] "Change Email Address" template shows `{{ .Token }}`, with no link
+- [ ] Email changed from the phone, and you signed in with the new address
