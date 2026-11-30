@@ -174,7 +174,13 @@ describe('PickExerciseScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Barbell Row' }));
 
     await waitFor(() =>
-      expect(mocks.addExercise).toHaveBeenCalledWith('program', 'day-a', 'ex-row', 3)
+      expect(mocks.addExercise).toHaveBeenCalledWith(
+        'program',
+        'day-a',
+        'ex-row',
+        3,
+        expect.objectContaining({ sets: 3, repMin: 8, repMax: 12, restSeconds: 90 })
+      )
     );
     expect(mockBack).toHaveBeenCalled();
   });

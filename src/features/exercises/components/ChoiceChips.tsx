@@ -13,7 +13,7 @@ type ChoiceChipsProps<T> = {
 };
 
 /** Single-select chips that wrap onto several lines. */
-export function ChoiceChips<T extends string | null>({
+export function ChoiceChips<T extends string | number | null>({
   options,
   value,
   onChange,
